@@ -1,0 +1,2 @@
+# Optional dependency used only when Web Push is configured with VAPID keys.
+pywebpush>=2.0.3,<3.0

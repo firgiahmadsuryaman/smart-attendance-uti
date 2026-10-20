@@ -1,8 +1,13 @@
 -r requirements.txt
-# Keep OpenCV packages on the same stable 4.x release. Avoid OpenCV 5.x with this prototype's legacy MediaPipe FaceMesh path.
+# Compatible stack for this project's legacy MediaPipe Solutions FaceMesh and DeepFace ArcFace adapter.
+# Keep TensorFlow/protobuf/numpy on mutually compatible versions.
 deepface>=0.0.93
 opencv-python==4.11.0.86
 opencv-contrib-python==4.11.0.86
-mediapipe==0.10.35
-# DeepFace with TensorFlow 2.21 requires the matching Keras compatibility package.
-tf-keras==2.21.0
+opencv-contrib-python-headless==4.11.0.86
+mediapipe==0.10.21
+tensorflow==2.15.1
+jax==0.4.28
+jaxlib==0.4.28
+numpy==1.26.4
+protobuf==4.25.9

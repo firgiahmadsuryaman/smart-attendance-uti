@@ -63,12 +63,29 @@ def create_app(test_config=None):
     from .blueprints.admin import admin_bp
     from .blueprints.lecturer import lecturer_bp
     from .blueprints.student import student_bp
+    from .blueprints.updates import updates_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(lecturer_bp)
     app.register_blueprint(student_bp)
+    app.register_blueprint(updates_bp)
+
+    # Root-scoped service worker enables push notifications while the website is closed.
+    from flask import send_from_directory
+
+    def _serve_service_worker():
+        response = send_from_directory(app.static_folder, "service-worker.js", mimetype="application/javascript")
+        response.headers["Service-Worker-Allowed"] = "/"
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    def _serve_pwa_manifest():
+        return send_from_directory(app.static_folder, "manifest.webmanifest", mimetype="application/manifest+json")
+
+    app.add_url_rule("/service-worker.js", endpoint="service_worker", view_func=_serve_service_worker, methods=["GET"])
+    app.add_url_rule("/manifest.webmanifest", endpoint="pwa_manifest", view_func=_serve_pwa_manifest, methods=["GET"])
 
     @app.before_request
     def reject_inactive_account_and_finalize_sessions():

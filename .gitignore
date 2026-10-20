@@ -15,3 +15,7 @@ face_profiles/
 
 # Artefak tooling lokal (snapshot/log browser saat pengujian otomatis)
 .playwright-mcp/
+
+# File backup lokal dari proses patch dan debugging
+backups/
+*.bak

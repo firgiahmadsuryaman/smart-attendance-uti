@@ -1,6 +1,67 @@
-{% extends 'base.html' %}{% block content %}
-<div class="page-intro"><div><h2>Jadwal Mengajar</h2><p>Jadwal seluruh kelas yang Anda ajar, dikelompokkan menurut hari dan dapat diunduh untuk disimpan atau dicetak.</p></div><div class="page-intro-actions"><a class="btn btn-outline-primary" href="{{ url_for('lecturer.download_schedule_pdf', semester_id=selected_semester.id if selected_semester else '') }}"><i class="bi bi-file-earmark-pdf me-1"></i>Unduh PDF</a><a class="btn btn-primary" href="{{ url_for('lecturer.download_schedule_xlsx', semester_id=selected_semester.id if selected_semester else '') }}"><i class="bi bi-file-earmark-excel me-1"></i>Unduh Excel</a></div></div>
-<div class="schedule-doc-head"><h2>Jadwal Mengajar Semester</h2><p>{{ current_user.full_name }} · {{ current_user.employee_id or 'Dosen' }}</p><span class="semester-label">{{ selected_semester.name if selected_semester else 'Semua Semester' }}</span></div>
-<div class="panel mb-4"><div class="panel-body"><form method="get" class="filter-toolbar"><div class="filter-fields"><label class="form-label mb-0">Semester akademik</label><select class="form-select" name="semester_id" onchange="this.form.submit()"><option value="">Semua semester</option>{% for s in semesters %}<option value="{{ s.id }}" {% if selected_semester and selected_semester.id == s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div><span class="status-pill info">{{ offerings|length }} kelas · {{ schedule_rows|length }} slot jadwal</span></form></div></div>
-<div class="panel"><div class="panel-header"><div><h3>Daftar jadwal mingguan</h3><p>Informasi kelas mengikuti penawaran dan jadwal yang tersimpan.</p></div></div><div class="table-wrap"><table class="table align-middle"><thead><tr><th>Hari</th><th>Jam</th><th>Kode / Mata Kuliah</th><th>Kelas / SKS</th><th>Moda</th><th>Ruang / Tautan</th><th>Program Studi</th><th>Aksi</th></tr></thead><tbody>{% for offering,slot in schedule_rows %}<tr><td><span class="primary-text">{{ slot.weekday_name }}</span></td><td>{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}</td><td><span class="primary-text">{{ offering.course.code }}</span><span class="secondary-text">{{ offering.course.name }}</span></td><td>{{ offering.class_code }}<span class="secondary-text">{{ offering.course.credits }} SKS · {{ offering.course.course_type }}</span></td><td><span class="badge-mode {{ 'online' if offering.delivery_mode=='ONLINE' else 'offline' }}">{{ offering.delivery_mode_label }}</span></td><td>{{ slot.room }}{% if offering.online_url %}<span class="secondary-text"><a href="{{ offering.online_url }}" target="_blank" rel="noopener">Buka tautan</a></span>{% endif %}</td><td>{{ offering.course.program.name }}</td><td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('lecturer.class_detail', offering_id=offering.id) }}">Kelola kelas</a></td></tr>{% else %}<tr><td colspan="8" class="text-center py-5 muted">Belum ada jadwal pada semester yang dipilih.</td></tr>{% endfor %}</tbody></table></div></div>
+{% extends 'base.html' %}
+{% block head %}
+<style>
+  .teaching-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+  .teaching-kpi{padding:16px 18px;background:#fff;border:1px solid #e2e9f3;border-radius:14px;box-shadow:0 4px 15px rgba(19,47,85,.035)}
+  .teaching-kpi small{display:block;color:#76859b;font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+  .teaching-kpi strong{display:block;margin-top:6px;color:#173866;font-size:25px;line-height:1.15}
+  .teaching-kpi span{display:block;margin-top:5px;color:#8492a6;font-size:10px}
+  .teaching-week{display:grid;gap:12px}
+  .teaching-day{border:1px solid #e1e8f2;border-radius:14px;overflow:hidden;background:white}
+  .teaching-day-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 17px;background:#f4f7fc;border-bottom:1px solid #e1e8f2}
+  .teaching-day-head h3{margin:0;color:#173866;font-size:13px;font-weight:800}
+  .teaching-day-head span{font-size:10px;color:#70819a}
+  .teaching-row{display:grid;grid-template-columns:105px minmax(0,1fr) minmax(115px,175px) auto;align-items:center;gap:16px;padding:16px 17px;border-bottom:1px solid #edf1f7}
+  .teaching-row:last-child{border-bottom:0}
+  .teaching-time{color:#2456a6;font-weight:800;font-size:13px;line-height:1.4;white-space:nowrap}
+  .teaching-time small{display:block;color:#8a97a9;font-size:10px;font-weight:500;margin-top:4px}
+  .teaching-course strong{display:block;color:#173866;font-size:13px}
+  .teaching-course small{display:block;color:#7b8aa0;font-size:10px;margin-top:4px;line-height:1.5}
+  .teaching-room{font-size:11px;color:#344862}
+  .teaching-room small{display:block;color:#8492a6;margin-top:5px}
+  .teaching-actions{white-space:nowrap}
+  @media(max-width:800px){.teaching-row{grid-template-columns:90px minmax(0,1fr);gap:11px}.teaching-room{grid-column:2}.teaching-actions{grid-column:2}.teaching-kpis{grid-template-columns:1fr}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <div><span class="eyebrow">AKADEMIK · DOSEN PENGAMPU</span><h2>Jadwal Mengajar</h2><p>Agenda mingguan seluruh kelas yang Anda ampu, disusun berdasarkan hari dan waktu.</p></div>
+  <div class="page-intro-actions">
+    <a class="btn btn-outline-primary" href="{{ url_for('lecturer.download_schedule_pdf', semester_id=selected_semester.id if selected_semester else '') }}"><i class="bi bi-file-earmark-pdf me-1"></i>Unduh PDF</a>
+    <a class="btn btn-primary" href="{{ url_for('lecturer.download_schedule_xlsx', semester_id=selected_semester.id if selected_semester else '') }}"><i class="bi bi-file-earmark-excel me-1"></i>Unduh Excel</a>
+  </div>
+</div>
+<section class="panel mb-4"><div class="panel-body">
+  <form method="get" class="filter-toolbar"><div class="filter-fields"><label class="form-label mb-0" for="teachingSemester">Semester akademik</label><select class="form-select" id="teachingSemester" name="semester_id" onchange="this.form.submit()"><option value="">Semua semester</option>{% for s in semesters %}<option value="{{ s.id }}" {% if selected_semester and selected_semester.id == s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div><span class="status-pill info">{{ selected_semester.name if selected_semester else 'Semua semester' }}</span></form>
+</div></section>
+<div class="teaching-kpis">
+  <div class="teaching-kpi"><small>Mata kuliah / kelas</small><strong>{{ offerings|length }}</strong><span>Kelas aktif dalam daftar jadwal ini</span></div>
+  <div class="teaching-kpi"><small>Slot mengajar mingguan</small><strong>{{ schedule_rows|length }}</strong><span>Termasuk kelas dengan lebih dari satu pertemuan per minggu</span></div>
+  <div class="teaching-kpi"><small>Total SKS yang diampu</small><strong>{{ offerings|sum(attribute='course.credits') }}</strong><span>Jumlah SKS per penawaran kelas</span></div>
+</div>
+<section class="panel"><div class="panel-header"><div><h3>Agenda mingguan</h3><p>Waktu, mata kuliah, kelas, moda, dan ruang tertera pada setiap kartu.</p></div><span class="status-pill info">{{ schedule_rows|length }} slot</span></div>
+<div class="panel-body">
+{% if schedule_rows %}
+  {% set ns = namespace(day=-1, count=0) %}
+  <div class="teaching-week">
+  {% for offering,slot in schedule_rows %}
+    {% if slot.weekday != ns.day %}
+      {% if not loop.first %}</div></section>{% endif %}
+      <section class="teaching-day"><header class="teaching-day-head"><h3><i class="bi bi-calendar3 me-2"></i>{{ slot.weekday_name }}</h3><span>Agenda kelas yang Anda ampu</span></header><div>
+      {% set ns.day = slot.weekday %}
+    {% endif %}
+    <article class="teaching-row">
+      <div class="teaching-time">{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}<small>{{ offering.course.credits }} SKS</small></div>
+      <div class="teaching-course"><strong>{{ offering.course.name }}</strong><small>{{ offering.course.code }} · Kelas {{ offering.class_code }} · {{ offering.course.program.name }}</small><small>{{ offering.course.course_type }} · {{ offering.semester.name }}</small></div>
+      <div class="teaching-room"><span class="badge-mode {{ 'online' if slot.effective_delivery_mode=='ONLINE' else 'offline' }}">{{ slot.delivery_mode_label }}</span><small><i class="bi bi-geo-alt me-1"></i>{{ slot.room }}{% set meeting_url = slot.effective_online_url %}{% if slot.effective_delivery_mode == 'ONLINE' and meeting_url %} · <a href="{{ meeting_url }}" target="_blank" rel="noopener">Buka tautan</a>{% endif %}</small></div>
+      <div class="teaching-actions"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('lecturer.class_detail', offering_id=offering.id) }}"><i class="bi bi-kanban me-1"></i>Kelola kelas</a></div>
+    </article>
+    {% if loop.last %}</div></section>{% endif %}
+  {% endfor %}
+  </div>
+{% else %}
+  <div class="empty-state py-5"><div class="empty-icon"><i class="bi bi-calendar-week"></i></div><h2>Belum ada jadwal mengajar</h2><p>Jadwal akan muncul setelah kelas dan slot pertemuan disiapkan untuk semester yang dipilih.</p><a class="btn btn-primary" href="{{ url_for('lecturer.teaching_add') }}">Tambah mata kuliah</a></div>
+{% endif %}
+</div></section>
+<div class="callout mt-3"><i class="bi bi-download"></i><div><strong>Ekspor yang siap dicetak.</strong> Excel menyediakan ringkasan semester dan daftar jadwal terstruktur; PDF dirancang untuk dibagikan atau dicetak.</div></div>
 {% endblock %}

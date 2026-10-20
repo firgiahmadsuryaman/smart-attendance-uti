@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block content %}
 <div class="page-intro">
-  <div><span class="eyebrow">AKADEMIK · SEMESTER AKTIF</span><h2>Jadwal Mata Kuliah</h2><p>Jadwal terbentuk otomatis dari kelas yang disetujui. Jika Admin atau dosen memperbarui slot jadwal, halaman ini mengikuti data terbaru.</p></div>
+  <div><span class="eyebrow">AKADEMIK · SEMESTER AKTIF</span><h2>Jadwal Mata Kuliah</h2><p>Jadwal terbentuk otomatis dari kelas yang disetujui dosen pengampu atau Admin dan mengikuti pembaruan jadwal terbaru.</p></div>
   <div class="page-intro-actions"><a class="btn btn-outline-primary" href="{{ url_for('student.download_schedule_pdf') }}"><i class="bi bi-file-earmark-pdf me-1"></i>Unduh PDF</a><a class="btn btn-primary" href="{{ url_for('student.download_schedule_xlsx') }}"><i class="bi bi-file-earmark-excel me-1"></i>Unduh Excel</a></div>
 </div>
 
@@ -18,12 +18,12 @@
     <div class="schedule-item">
       <div class="schedule-time">{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}<small>{{ offering.class_code }} · {{ offering.course.credits }} SKS</small></div>
       <div class="schedule-main"><strong>{{ offering.course.name }}</strong><small>{{ offering.course.code }} · {{ offering.course.program.name }} · Semester kurikulum {{ offering.course.recommended_semester or '-' }}</small><small>{{ offering.lecturer.full_name }} · {{ offering.course.course_type }} ({{ 'Wajib' if offering.course.course_type == 'W' else 'Pilihan' }})</small></div>
-      <div class="schedule-room"><span class="badge-mode {{ 'online' if offering.delivery_mode == 'ONLINE' else 'offline' }}">{{ offering.delivery_mode_label }}</span><small>{{ slot.room }}</small>{% if offering.online_url %}<a href="{{ offering.online_url }}" target="_blank" rel="noopener" class="secondary-text">Buka tautan</a>{% endif %}</div>
+      <div class="schedule-room"><span class="badge-mode {{ 'online' if slot.effective_delivery_mode == 'ONLINE' else 'offline' }}">{{ slot.delivery_mode_label }}</span><small>{{ slot.room }}</small>{% set meeting_url = slot.effective_online_url %}{% if slot.effective_delivery_mode == 'ONLINE' and meeting_url %}<a href="{{ meeting_url }}" target="_blank" rel="noopener" class="secondary-text">Buka tautan</a>{% endif %}</div>
     </div>
     {% if loop.last %}</div>{% endif %}
   {% endfor %}
 {% else %}
-  <div class="empty-state"><div class="empty-icon"><i class="bi bi-calendar-week"></i></div><h2>Belum ada jadwal kuliah</h2><p>Jadwal akan muncul setelah Anda memilih mata kuliah dan pengajuan disetujui Admin.</p><a class="btn btn-primary" href="{{ url_for('student.courses') }}">Pilih mata kuliah</a></div>
+  <div class="empty-state"><div class="empty-icon"><i class="bi bi-calendar-week"></i></div><h2>Belum ada jadwal kuliah</h2><p>Jadwal akan muncul setelah Anda memilih mata kuliah dan pengajuan disetujui dosen pengampu atau Admin.</p><a class="btn btn-primary" href="{{ url_for('student.courses') }}">Pilih mata kuliah</a></div>
 {% endif %}
 </div></div>
 

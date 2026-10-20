@@ -1,0 +1,51 @@
+SMART ATTENDANCE UTI — WEB PUSH / PWA SETUP
+
+A. Fitur aplikasi yang aktif setelah patch + migrasi
+- Pengumuman kelas (ditiadakan, perubahan jadwal, dialihkan online, informasi umum).
+- Pengajuan izin/sakit/keperluan lain untuk kelas yang diikuti mahasiswa.
+- Dosen menyetujui atau menolak; status Izin dipisah dari Tidak Hadir pada statistik.
+- Riwayat notifikasi dalam aplikasi selalu tersedia.
+- Fondasi PWA + tombol Aktifkan Notifikasi dan Service Worker sudah disertakan.
+
+B. Tahap 1 — Pasang fitur akademik dan fondasi PWA
+1. Backup seluruh folder proyek yang sedang dipakai.
+2. Hentikan Flask dengan Ctrl+C.
+3. Ekstrak ZIP upgrade ke folder proyek yang berisi run.py; gabungkan folder app/ dan scripts/. Izinkan file template statistics.html/base.html diganti bila ditanya.
+4. Buka CMD pada folder proyek yang sama dan aktifkan .venv:
+   .venv\Scripts\activate
+5. Jalankan perintah berikut satu per satu, tunggu setiap perintah selesai:
+   python scripts/patch_lecturer_monitoring_stats.py
+   python scripts/upgrade_academic_updates.py
+   python scripts/migrate_academic_updates.py
+6. Jika migrasi berhasil, jalankan aplikasi:
+   python run.py
+7. Tes fitur in-app lebih dahulu: Pengumuman Kelas, Pengumuman Perkuliahan mahasiswa, Ajukan Izin, Pengajuan Izin Mahasiswa dosen, statistik, dan Monitoring Presensi.
+8. Jangan hapus .env, .venv, instance/, atau database. Skrip membuat backup source pada folder backups/.
+
+C. Tahap 2 — Aktifkan push notification luar website (opsional, perlu konfigurasi server)
+Web Push baru benar-benar dikirim setelah VAPID diatur. Tanpa konfigurasi ini, notifikasi tetap tersimpan dan tampil di dalam aplikasi.
+
+1. Instal paket push opsional pada .venv yang sama:
+   python -m pip install -r requirements-push.txt
+2. Buat pasangan kunci VAPID:
+   python scripts/generate_vapid_keys.py
+3. Salin tiga nilai yang tercetak ke file .env proyek:
+   VAPID_PUBLIC_KEY=<public key yang tercetak>
+   VAPID_PRIVATE_KEY=<private key yang tercetak>
+   VAPID_CLAIMS_EMAIL=mailto:alamat-admin-kampus@example.com
+   Ganti alamat contoh dengan alamat email kontak admin yang valid.
+4. Simpan .env, tutup Flask dengan Ctrl+C, lalu jalankan python run.py kembali.
+5. Akses aplikasi melalui HTTPS publik yang tepercaya, login, kemudian klik Aktifkan Notifikasi pada setiap perangkat.
+6. Izinkan notifikasi pada prompt browser. Lakukan ini terpisah di laptop dan smartphone.
+
+PENTING
+- Jangan commit .env atau VAPID_PRIVATE_KEY ke GitHub dan jangan membagikannya.
+- Push notification tidak dapat dikirim secara andal dari http://127.0.0.1:5000 ke perangkat terpisah. Gunakan hosting/tunnel HTTPS untuk pengujian HP dan HTTPS resmi untuk penggunaan nyata.
+- Jika izin browser ditolak, ubah di pengaturan situs/browser. Riwayat notifikasi dalam aplikasi tetap bisa dibuka.
+- Service Worker dan Push memerlukan browser/OS yang mendukung Web Push. Setiap perangkat harus mendaftarkan subscription masing-masing.
+- Push bersifat best-effort: perangkat offline dapat menerima pesan ketika kembali online, bergantung pada layanan push browser.
+- Izin disetujui dihitung sebagai status Izin, bukan Hadir; izin ditolak dihitung Tidak Hadir. Pembatalan kelas tidak menambah Tidak Hadir dan sesi yang ditiadakan dikeluarkan dari statistik.
+- Persentase Hadir + Terlambat tetap menggunakan jumlah sesi yang benar-benar dilaksanakan sebagai penyebut; Izin ditampilkan sebagai status tersendiri.
+- Pengumuman perubahan waktu atau moda saat ini adalah pemberitahuan kepada mahasiswa; dosen perlu menulis detail waktu/link baru di isi pesan. Data jadwal mingguan utama tidak otomatis diubah oleh pengumuman.
+- Model perizinan versi ini memilih berdasarkan kelas dan tanggal kalender. Jika kelas yang sama memiliki dua pertemuan terpisah pada tanggal yang sama, sistem saat ini belum membedakan kedua slot tersebut satu per satu.
+- Pengujian otomatis terhadap Flask/database lokal harus dilanjutkan di .venv Windows karena paket Flask tidak tersedia pada lingkungan pembuat patch.

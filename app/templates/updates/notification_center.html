@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-intro"><div><h2>Notifikasi</h2><p>Riwayat pembaruan untuk akun dosen Anda.</p></div><div class="page-intro-actions"><a class="btn btn-light" href="{{ url_for('updates.lecturer_leave_requests') }}"><i class="bi bi-clipboard-check me-1"></i>Pengajuan izin</a></div></div>
+
+<section class="push-notification-card" aria-label="Pengaturan notifikasi perangkat">
+  <div class="push-notification-card-copy">
+    <div class="push-notification-card-icon"><i class="bi bi-bell-fill" aria-hidden="true"></i></div>
+    <div>
+      <h3>Notifikasi di perangkat ini</h3>
+      <p>Aktifkan agar pengumuman kelas, perubahan jadwal, dan informasi perkuliahan dapat muncul sebagai notifikasi meskipun halaman aplikasi tidak sedang dibuka.</p>
+    </div>
+  </div>
+  <button type="button" id="pushEnableButton" class="push-enable-btn push-enable-btn-panel"
+    data-config-url="{{ url_for('updates.push_public_key') }}"
+    data-subscribe-url="{{ url_for('updates.push_subscribe') }}"
+    data-unsubscribe-url="{{ url_for('updates.push_unsubscribe') }}"
+    data-worker-url="{{ url_for('service_worker') }}"
+    aria-label="Aktifkan notifikasi pada perangkat ini">
+    <i class="bi bi-bell" aria-hidden="true"></i><span>Aktifkan Notifikasi</span>
+  </button>
+</section>
+
+<section class="panel"><div class="panel-header"><div><h3>Pusat notifikasi</h3><p>Pesan disimpan di aplikasi meskipun push notification tidak diaktifkan.</p></div></div><div class="panel-body">{% for item in notifications %}<div class="d-flex gap-3 py-3 border-bottom"><div class="rounded-3 p-3 flex-shrink-0" style="background:#edf3fc;color:#2456a6"><i class="bi bi-bell fs-5"></i></div><div class="flex-grow-1"><div class="d-flex justify-content-between gap-2 flex-wrap"><strong>{{ item.title }}</strong><small class="text-secondary">{{ item.created_at.strftime('%d/%m/%Y %H:%M') }}</small></div><p class="mb-0 mt-1 text-secondary">{{ item.message }}</p></div></div>{% else %}<div class="text-center py-5 text-secondary"><i class="bi bi-bell-slash fs-1 d-block mb-2"></i>Belum ada notifikasi.</div>{% endfor %}</div></section>
+{% endblock %}

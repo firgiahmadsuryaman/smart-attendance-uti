@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-intro">
+  <div>
+    <span class="eyebrow">AKADEMIK · KELAS YANG DIAMPU</span>
+    <h2>Persetujuan Mahasiswa</h2>
+    <p>Tinjau pengajuan KRS untuk mata kuliah yang Anda ampu. Persetujuan dosen akan langsung mengaktifkan jadwal dan akses presensi mahasiswa.</p>
+  </div>
+  <div class="page-intro-actions"><span class="status-pill {{ 'warning' if pending_count else 'success' }}">{{ pending_count }} menunggu ditinjau</span></div>
+</div>
+<section class="panel mb-4">
+  <div class="panel-body">
+    <form method="get" class="filter-toolbar">
+      <div class="filter-fields">
+        <label class="form-label mb-0" for="enrollmentStatus">Status pengajuan</label>
+        <select class="form-select" id="enrollmentStatus" name="status" onchange="this.form.submit()">
+          {% for value,label in [('PENDING','Menunggu'),('APPROVED','Disetujui'),('REJECTED','Ditolak'),('ALL','Semua status')] %}
+          <option value="{{ value }}" {% if active_status == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <span class="status-pill info">{{ enrollments|length }} pengajuan ditampilkan</span>
+    </form>
+  </div>
+</section>
+<section class="panel">
+  <div class="panel-header"><div><h3>Daftar pengajuan kelas</h3><p>Anda hanya dapat menyetujui atau menolak mahasiswa untuk kelas yang Anda ampu.</p></div></div>
+  <div class="table-wrap"><table class="table align-middle">
+    <thead><tr><th>Mahasiswa</th><th>Mata kuliah / kelas</th><th>Jadwal</th><th>Diajukan</th><th>Status</th><th>Catatan</th><th>Aksi</th></tr></thead>
+    <tbody>
+    {% for e in enrollments %}
+      <tr>
+        <td><span class="primary-text">{{ e.student.full_name }}</span><span class="secondary-text">NPM {{ e.student.npm or '-' }} · {{ e.student.email }}</span></td>
+        <td><span class="primary-text">{{ e.offering.course.name }}</span><span class="secondary-text">{{ e.offering.course.code }} · {{ e.offering.class_code }} · {{ e.offering.semester.name }}</span><span class="secondary-text">{{ e.offering.enrollments|selectattr('status','equalto','APPROVED')|list|length }}/{{ e.offering.capacity }} peserta disetujui</span></td>
+        <td>{% for slot in e.offering.schedules %}<div class="schedule-compact-line"><strong>{{ slot.weekday_name }}</strong><span>{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}</span><small>{{ slot.room }}</small></div>{% else %}<span class="muted">Jadwal belum disiapkan</span>{% endfor %}</td>
+        <td>{{ e.requested_at.strftime('%d/%m/%Y %H:%M') if e.requested_at else '-' }}</td>
+        <td><span class="status-pill {{ 'success' if e.status=='APPROVED' else ('warning' if e.status=='PENDING' else 'danger') }}">{{ {'APPROVED':'Disetujui','PENDING':'Menunggu','REJECTED':'Ditolak'}.get(e.status,e.status) }}</span></td>
+        <td>{{ e.review_note or '-' }}{% if e.reviewed_by %}<span class="secondary-text">Ditinjau oleh {{ e.reviewed_by.full_name }}</span>{% endif %}</td>
+        <td>
+          {% if e.status == 'PENDING' %}
+          <form method="post" action="{{ url_for('lecturer.review_enrollment', enrollment_id=e.id) }}" class="d-grid gap-2" style="min-width:180px">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input class="form-control form-control-sm" name="review_note" maxlength="255" placeholder="Catatan (opsional)">
+            <button class="btn btn-sm btn-primary" name="decision" value="APPROVED"><i class="bi bi-check2-circle me-1"></i>Setujui</button>
+            <button class="btn btn-sm btn-outline-danger" name="decision" value="REJECTED" onclick="return confirm('Tolak pengajuan mahasiswa ini?')"><i class="bi bi-x-circle me-1"></i>Tolak</button>
+          </form>
+          {% else %}<span class="muted">Sudah ditinjau</span>{% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7"><div class="empty-state py-5"><div class="empty-icon"><i class="bi bi-person-check"></i></div><h2>Tidak ada pengajuan</h2><p>Pengajuan baru untuk mata kuliah yang Anda ampu akan muncul di sini.</p></div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+<div class="callout mt-3"><i class="bi bi-shield-check"></i><div>Saat menyetujui pengajuan, sistem memeriksa kapasitas kelas, mata kuliah ganda, dan bentrok jadwal terhadap kelas lain yang sudah disetujui. Admin masih dapat memantau dan meninjau pengajuan melalui menu Admin.</div></div>
+{% endblock %}

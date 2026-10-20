@@ -1,0 +1,44 @@
+REVISI SMART ATTENDANCE UTI — JADWAL CAMPURAN, LOGOUT HP, DAN DATA UJI
+
+ISI PERUBAHAN
+1. Tombol Keluar tetap berada di kanan atas. Pada layar HP, tombol menampilkan ikon dan teks "Keluar", memiliki area tekan lebih besar, dan tidak tersembunyi di bawah menu.
+2. Jadwal mingguan mendukung moda per slot: satu mata kuliah boleh memiliki pertemuan tatap muka dan pertemuan online dalam minggu yang sama.
+3. Filter moda pada menu mahasiswa diperbaiki. Kelas campuran sekarang bisa muncul saat filter Online maupun Tatap Muka dipilih, sesuai slot yang cocok.
+4. Migrasi kolom jadwal dibuat mendukung engine database yang dikonfigurasi pada aplikasi (termasuk SQLite dan MySQL). Migrasi bersifat aditif dan tidak menghapus jadwal/presensi.
+5. Ditambahkan scripts/seed_test_data.py untuk menyiapkan data uji berulang kali tanpa membuat duplikat kelas demo.
+
+CARA MEMASANG PATCH
+1. Hentikan server Flask dengan Ctrl+C.
+2. Buat backup folder proyek terlebih dahulu.
+3. Ekstrak isi ZIP ini ke folder utama proyek yang berisi run.py. Izinkan file dengan nama sama di folder app/ dan scripts/ diganti.
+4. Aktifkan virtual environment proyek (.venv) di CMD.
+5. Dari folder utama proyek jalankan:
+
+   python scripts/migrate_class_schedule_modes.py
+   python scripts/seed_test_data.py
+   python run.py
+
+Catatan: jika tabel class_schedules atau class_offerings belum dibuat, jalankan inisialisasi database proyek terlebih dahulu. Migrasi harus diarahkan ke database yang sama dengan yang dipakai aplikasi.
+
+DATA UJI YANG DITAMBAHKAN
+- NPM 23312237 — Firgi Ahmad Suryaman — Informatika — Fakultas Teknik dan Ilmu Komputer.
+- NPM 23312238 — Andi Pratama — Informatika.
+- NPM 23312239 — Nadia Putri — Informatika.
+- NPM 23312240 — Rizky Ramadhan — Informatika.
+- Akun dosen demo: Dosen Demo Presensi.
+- Empat mata kuliah/kelas demo dengan slot jadwal campuran online/offline.
+
+Akun yang benar-benar baru menggunakan password: DemoUTI2026!
+Akun yang sudah ada tidak di-reset password-nya. Jika NPM 23312237 sudah ada di database, nama/program/cohort disesuaikan dengan data uji tetapi password dan email login yang sudah ada dipertahankan. Periksa output skrip untuk melihat email login tiap akun.
+
+KELAS UNTUK MENGUJI MODA CAMPURAN
+Mata kuliah: Pemrograman Web — Data Uji (kode DEMO-IF-001), kelas DEMO-IF-A.
+- Senin 08.00–09.40: Tatap muka, LAB-DEMO-01.
+- Kamis 13.00–14.40: Online, tautan contoh https://example.com/demo-online-web.
+
+Tautan online menggunakan example.com sebagai placeholder, bukan ruang meeting sungguhan. Ganti melalui menu Kelas & Jadwal sebelum demo langsung.
+
+CATATAN PENTING
+- Data yang ditambahkan hanya untuk pengujian/presentasi, bukan data kurikulum resmi. Jalankan skrip pada database development/test, bukan database produksi.
+- Skrip tidak membuat Face Profile, foto wajah, atau catatan presensi palsu. Mahasiswa perlu mendaftarkan wajah melalui dashboard untuk menguji alur kamera.
+- Paket patch ini tidak menyertakan installer BAT/PowerShell untuk membuat tugas terjadwal otomatis. Jangan menyalin skrip scheduler lama dari paket sebelumnya kecuali memang diperlukan.

@@ -6,6 +6,7 @@
   const stopButton = document.getElementById('stopCamera');
   const retryButton = document.getElementById('retryChallenge');
   const consent = document.getElementById('biometricConsent');
+  const evidenceConsent = document.getElementById('attendanceEvidenceConsent');
   const result = document.getElementById('cameraResult');
   const formTarget = document.getElementById('cameraActionTarget');
   const hiddenPurpose = document.getElementById('cameraPurpose');
@@ -28,8 +29,10 @@
     {key: 'right', title: 'Langkah 4 dari 4 · Tengok ke kanan', text: 'Tengok kepala ke kanan, berlawanan dengan arah sebelumnya, dan tahan sebentar.'}
   ];
   const attendanceSteps = [
-    {key: 'open', title: 'Langkah 1 dari 2 · Hadap ke depan', text: 'Hadapkan wajah ke depan dengan mata terbuka. Sistem akan menangkap sampel otomatis.'},
-    {key: 'blink', title: 'Langkah 2 dari 2 · Kedipkan mata', text: 'Kedipkan mata sekali saat melihat kamera. Sampel akan diambil otomatis untuk verifikasi.'}
+    {key: 'front', title: 'Langkah 1 dari 4 · Hadap ke depan', text: 'Kamera menganalisis aliran video langsung. Hadapkan wajah dengan mata terbuka dan tahan sebentar; sistem memilih frame verifikasi otomatis.'},
+    {key: 'blink', title: 'Langkah 2 dari 4 · Kedipkan mata', text: 'Kedipkan mata satu kali secara alami. Tidak perlu menekan tombol foto; sistem mendeteksi gerakan dari video langsung.'},
+    {key: 'left', title: 'Langkah 3 dari 4 · Tengok ke kiri', text: 'Tengok kepala ke kiri dan tahan sebentar sampai gerakan terdeteksi otomatis.'},
+    {key: 'right', title: 'Langkah 4 dari 4 · Tengok ke kanan', text: 'Tengok kepala ke kanan, berlawanan dengan arah sebelumnya, lalu tahan sebentar.'}
   ];
 
   let stream = null;
@@ -212,7 +215,7 @@
               previousEar = ear;
               hasSeenOpenEyes = true;
               updateChallenge();
-              setStatus('Sampel wajah depan terekam otomatis. Sekarang ikuti instruksi kedipan.');
+              setStatus(currentPurpose() === 'attendance' ? 'Wajah depan terdeteksi dari video langsung. Sekarang kedipkan mata.' : 'Sampel wajah depan terekam otomatis. Sekarang ikuti instruksi kedipan.');
             } else {
               frontEar = ear;
               stepIndex += 1;
@@ -243,14 +246,7 @@
       if (hasSeenOpenEyes && closedEnough && transitionedFromOpen) {
         try {
           frames.blink = captureCurrentFrame();
-          if (currentPurpose() === 'attendance') {
-            stepIndex += 1;
-            updateChallenge();
-            setStatus('Kedipan terdeteksi otomatis. Mengirim verifikasi presensi...');
-            void submitSamples();
-          } else {
-            advanceStepAfterBlink();
-          }
+          advanceStepAfterBlink();
           previousEar = ear;
           return;
         } catch (error) {
@@ -258,7 +254,7 @@
         }
       }
       previousEar = ear;
-      setStatus(closedEnough ? 'Kedipan terdeteksi. Menyimpan sampel...' : 'Kedipkan mata satu kali secara alami.');
+      setStatus(closedEnough ? 'Kedipan terdeteksi. Menyelesaikan pemeriksaan...' : 'Kedipkan mata satu kali secara alami.');
       return;
     }
 
@@ -274,7 +270,7 @@
           try {
             frames.left = captureCurrentFrame();
             leftTurnDelta = delta;
-            advanceStep('Sampel gerakan kepala pertama terekam. Sekarang tengok ke sisi berlawanan.');
+            advanceStep(currentPurpose() === 'attendance' ? 'Gerakan pertama terekam dari video. Sekarang tengok ke sisi berlawanan.' : 'Sampel gerakan kepala pertama terekam. Sekarang tengok ke sisi berlawanan.');
           } catch (error) {
             stableFrames = 0;
             setStatus(error.message || 'Gagal mengambil sampel gerakan kepala.');
@@ -301,7 +297,7 @@
             frames.right = captureCurrentFrame();
             stepIndex += 1;
             updateChallenge();
-            setStatus('Semua sampel pendaftaran terekam otomatis. Memverifikasi...');
+            setStatus(currentPurpose() === 'attendance' ? 'Rekaman verifikasi langsung selesai. Memeriksa wajah dan kehadiran...' : 'Semua tahap pendaftaran terekam otomatis. Memverifikasi...');
             void submitSamples();
           } catch (error) {
             stableFrames = 0;
@@ -325,6 +321,7 @@
     setStatus('Kedipan terverifikasi secara awal. Sekarang tengok ke kiri.');
   }
 
+
   async function submitSamples() {
     const purpose = currentPurpose();
     if (requestInProgress || autoSubmitStarted) return;
@@ -345,9 +342,9 @@
       retryButton?.classList.remove('d-none');
       return;
     }
-    const required = purpose === 'attendance' ? ['open', 'blink'] : ['front', 'blink', 'left', 'right'];
+    const required = ['front', 'blink', 'left', 'right'];
     if (required.some((key) => !frames[key])) {
-      showResult('Challenge belum lengkap. Pilih ulangi challenge dan ikuti semua instruksi.', 'error');
+      showResult('Verifikasi otomatis belum lengkap. Pilih Ulangi Challenge dan ikuti instruksi di kamera.', 'error');
       retryButton?.classList.remove('d-none');
       return;
     }
@@ -356,7 +353,7 @@
     autoSubmitStarted = true;
     if (startButton) startButton.disabled = true;
     if (stopButton) stopButton.disabled = true;
-    setChallenge('Sedang memverifikasi...', 'Jangan tutup halaman. Sampel diperiksa di server sebelum Face Profile atau kehadiran disimpan.');
+    setChallenge('Sedang memverifikasi...', 'Jangan tutup halaman. Frame verifikasi otomatis sedang diperiksa di server sebelum Face Profile atau kehadiran disimpan.');
     showResult('Memverifikasi liveness dan kecocokan wajah di server. Proses pertama dapat membutuhkan waktu lebih lama.', '');
 
     try {
@@ -364,7 +361,8 @@
         image: frames.front || frames.open,
         frames,
         token,
-        consent: consent ? consent.checked : purpose === 'attendance'
+        consent: consent ? consent.checked : purpose === 'attendance',
+        evidence_consent: purpose === 'attendance' ? Boolean(evidenceConsent && evidenceConsent.checked) : false
       };
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -460,6 +458,7 @@
       formTarget.dataset.endpoint = button.dataset.endpoint || '';
       formTarget.dataset.token = button.dataset.token || '';
       if (hiddenPurpose) hiddenPurpose.value = 'attendance';
+      if (evidenceConsent) evidenceConsent.checked = false;
       const title = document.getElementById('attendanceCourseName');
       if (title) title.textContent = button.dataset.course || 'Hadapkan wajah ke kamera';
       stopCamera();
@@ -472,6 +471,9 @@
 
   startButton.addEventListener('click', async () => {
     try {
+      if (currentPurpose() === 'attendance' && (!evidenceConsent || !evidenceConsent.checked)) {
+        throw new Error('Centang persetujuan foto bukti presensi terlebih dahulu. Foto hanya tersedia 60 menit untuk dosen pengampu.');
+      }
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error('Browser tidak mendukung akses kamera. Gunakan browser modern dan HTTPS atau localhost.');
       }
@@ -492,7 +494,9 @@
       if (stopButton) stopButton.disabled = false;
       frameLoopActive = true;
       animationHandle = requestAnimationFrame(frameLoop);
-      setStatus('Kamera aktif. Pendaftaran dan pengambilan sampel berjalan otomatis; ikuti instruksi di layar.');
+      setStatus(currentPurpose() === 'attendance'
+        ? 'Kamera live aktif. Sistem membaca gerakan wajah dari video dan memilih frame verifikasi secara otomatis; tidak perlu foto manual.'
+        : 'Kamera live aktif. Pendaftaran dan pengambilan frame berjalan otomatis; ikuti instruksi di layar.');
     } catch (error) {
       stopTracksAndMesh();
       showResult(error.message || 'Kamera atau modul Face Mesh tidak dapat diakses.', 'error');

@@ -1,0 +1,71 @@
+/* Smart Attendance UTI — polished confirmation dialogs and notices */
+:root {
+  --sa-dialog-ink: #172b4d;
+  --sa-dialog-muted: #63738b;
+  --sa-dialog-border: #dce5f1;
+  --sa-dialog-primary: #2456a6;
+  --sa-dialog-primary-hover: #194786;
+  --sa-dialog-danger: #b42318;
+  --sa-dialog-danger-hover: #912018;
+  --sa-dialog-surface: #ffffff;
+}
+.sa-dialog-overlay {
+  position: fixed; inset: 0; z-index: 20000; display: grid; place-items: center;
+  padding: 18px; background: rgba(12, 28, 52, .56); backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px); animation: sa-overlay-in .16s ease-out;
+}
+.sa-dialog {
+  width: min(100%, 470px); color: var(--sa-dialog-ink); background: var(--sa-dialog-surface);
+  border: 1px solid rgba(220, 229, 241, .95); border-radius: 22px;
+  box-shadow: 0 24px 80px rgba(6, 23, 48, .28); overflow: hidden;
+  animation: sa-dialog-in .2s cubic-bezier(.2,.8,.2,1);
+}
+.sa-dialog-header { display: flex; align-items: flex-start; gap: 14px; padding: 24px 24px 8px; }
+.sa-dialog-icon { flex: 0 0 48px; width: 48px; height: 48px; display: grid; place-items: center;
+  border-radius: 16px; color: #2456a6; background: #eaf1ff; }
+.sa-dialog-icon svg { width: 24px; height: 24px; }
+.sa-dialog.is-danger .sa-dialog-icon { color: #b42318; background: #fff0ee; }
+.sa-dialog-heading { min-width: 0; padding-top: 2px; }
+.sa-dialog-title { margin: 0; font-size: 1.12rem; line-height: 1.35; font-weight: 800; letter-spacing: -.025em; }
+.sa-dialog-subtitle { margin: 5px 0 0; color: var(--sa-dialog-muted); font-size: .84rem; line-height: 1.5; }
+.sa-dialog-message { padding: 10px 24px 22px 86px; color: #40536e; font-size: .96rem; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap; }
+.sa-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px 22px; border-top: 1px solid #edf1f7; background: #fbfcfe; }
+.sa-dialog-btn { min-height: 43px; padding: 10px 17px; border-radius: 11px; border: 1px solid transparent; font: inherit;
+  font-size: .88rem; font-weight: 750; cursor: pointer; transition: transform .12s ease, background .12s ease, border-color .12s ease; }
+.sa-dialog-btn:active { transform: translateY(1px); }
+.sa-dialog-btn:focus-visible { outline: 3px solid rgba(36, 86, 166, .26); outline-offset: 2px; }
+.sa-dialog-btn-cancel { color: #34445c; background: #fff; border-color: #d5deea; }
+.sa-dialog-btn-cancel:hover { background: #f1f5fa; border-color: #bdcadd; }
+.sa-dialog-btn-primary { color: #fff; background: var(--sa-dialog-primary); box-shadow: 0 3px 8px rgba(36, 86, 166, .16); }
+.sa-dialog-btn-primary:hover { background: var(--sa-dialog-primary-hover); }
+.sa-dialog.is-danger .sa-dialog-btn-primary { background: var(--sa-dialog-danger); box-shadow: 0 3px 8px rgba(180, 35, 24, .15); }
+.sa-dialog.is-danger .sa-dialog-btn-primary:hover { background: var(--sa-dialog-danger-hover); }
+.sa-dialog-btn-single { min-width: 116px; }
+.sa-toast-stack { position: fixed; z-index: 20010; top: 18px; right: 18px; width: min(390px, calc(100vw - 28px)); display: grid; gap: 10px; pointer-events: none; }
+.sa-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 12px; padding: 15px 15px 15px 16px; border: 1px solid #dce5f1;
+  border-radius: 15px; background: #fff; color: #243955; box-shadow: 0 12px 36px rgba(12, 28, 52, .16); animation: sa-toast-in .2s ease-out; }
+.sa-toast-icon { flex: 0 0 34px; height: 34px; width: 34px; display: grid; place-items: center; border-radius: 11px; color: #2456a6; background: #eaf1ff; }
+.sa-toast-icon svg { width: 19px; height: 19px; }
+.sa-toast-content { min-width: 0; flex: 1; }
+.sa-toast-title { margin: 1px 0 3px; font-size: .9rem; line-height: 1.35; font-weight: 800; }
+.sa-toast-message { margin: 0; font-size: .84rem; line-height: 1.5; color: #596b83; overflow-wrap: anywhere; white-space: pre-wrap; }
+.sa-toast-close { border: 0; background: transparent; color: #7b8aa0; padding: 2px; cursor: pointer; font-size: 1.2rem; line-height: 1; }
+.sa-toast-close:hover { color: #243955; }
+@keyframes sa-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sa-dialog-in { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes sa-toast-in { from { opacity: 0; transform: translateY(-7px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 520px) {
+  .sa-dialog-overlay { padding: 14px; align-items: end; }
+  .sa-dialog { border-radius: 21px; width: 100%; margin-bottom: max(0px, env(safe-area-inset-bottom)); }
+  .sa-dialog-header { padding: 20px 19px 7px; gap: 12px; }
+  .sa-dialog-icon { flex-basis: 43px; width: 43px; height: 43px; border-radius: 14px; }
+  .sa-dialog-title { font-size: 1.04rem; }
+  .sa-dialog-message { padding: 10px 19px 20px; font-size: .92rem; }
+  .sa-dialog-actions { padding: 14px 19px calc(17px + env(safe-area-inset-bottom)); }
+  .sa-dialog-btn { flex: 1; min-height: 45px; padding-inline: 10px; }
+  .sa-toast-stack { top: max(12px, env(safe-area-inset-top)); right: 12px; width: calc(100vw - 24px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-dialog-overlay, .sa-dialog, .sa-toast { animation: none; }
+  .sa-dialog-btn { transition: none; }
+}
