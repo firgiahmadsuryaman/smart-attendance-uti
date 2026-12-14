@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% set page_description = "Agenda mingguan seluruh kelas yang Anda ampu, disusun berdasarkan hari dan waktu." %}
 {% block head %}
 <style>
   .teaching-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
@@ -25,7 +26,6 @@
 {% endblock %}
 {% block content %}
 <div class="page-intro">
-  <div><span class="eyebrow">AKADEMIK · DOSEN PENGAMPU</span><h2>Jadwal Mengajar</h2><p>Agenda mingguan seluruh kelas yang Anda ampu, disusun berdasarkan hari dan waktu.</p></div>
   <div class="page-intro-actions">
     <a class="btn btn-outline-primary" href="{{ url_for('lecturer.download_schedule_pdf', semester_id=selected_semester.id if selected_semester else '') }}"><i class="bi bi-file-earmark-pdf me-1"></i>Unduh PDF</a>
     <a class="btn btn-primary" href="{{ url_for('lecturer.download_schedule_xlsx', semester_id=selected_semester.id if selected_semester else '') }}"><i class="bi bi-file-earmark-excel me-1"></i>Unduh Excel</a>
@@ -60,7 +60,7 @@
   {% endfor %}
   </div>
 {% else %}
-  <div class="empty-state py-5"><div class="empty-icon"><i class="bi bi-calendar-week"></i></div><h2>Belum ada jadwal mengajar</h2><p>Jadwal akan muncul setelah kelas dan slot pertemuan disiapkan untuk semester yang dipilih.</p><a class="btn btn-primary" href="{{ url_for('lecturer.teaching_add') }}">Tambah mata kuliah</a></div>
+  <div class="empty-state py-5"><div class="empty-icon"><i class="bi bi-calendar-week"></i></div><h2>Belum ada jadwal mengajar</h2><p>Jadwal akan muncul setelah kelas dan slot pertemuan disiapkan untuk semester yang dipilih.</p><a class="btn btn-primary" href="{{ url_for('lecturer.add_teaching') }}">Tambah mata kuliah</a></div>
 {% endif %}
 </div></section>
 <div class="callout mt-3"><i class="bi bi-download"></i><div><strong>Ekspor yang siap dicetak.</strong> Excel menyediakan ringkasan semester dan daftar jadwal terstruktur; PDF dirancang untuk dibagikan atau dicetak.</div></div>

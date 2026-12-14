@@ -1,11 +1,7 @@
 {% extends 'base.html' %}
+{% set page_description = "Tinjau pengajuan KRS untuk mata kuliah yang Anda ampu. Persetujuan dosen akan langsung mengaktifkan jadwal dan akses presensi mahasiswa." %}
 {% block content %}
 <div class="page-intro">
-  <div>
-    <span class="eyebrow">AKADEMIK · KELAS YANG DIAMPU</span>
-    <h2>Persetujuan Mahasiswa</h2>
-    <p>Tinjau pengajuan KRS untuk mata kuliah yang Anda ampu. Persetujuan dosen akan langsung mengaktifkan jadwal dan akses presensi mahasiswa.</p>
-  </div>
   <div class="page-intro-actions"><span class="status-pill {{ 'warning' if pending_count else 'success' }}">{{ pending_count }} menunggu ditinjau</span></div>
 </div>
 <section class="panel mb-4">
