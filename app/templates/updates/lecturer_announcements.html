@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block head %}<style>
+.update-hero{background:linear-gradient(120deg,#112b50,#2456a6);color:#fff;border-radius:16px;padding:22px 24px;margin-bottom:18px}.update-hero p{color:#dce7f6;margin:5px 0 0;max-width:760px}.update-grid{display:grid;grid-template-columns:minmax(300px,.9fr) minmax(360px,1.4fr);gap:18px}.update-type{font-size:.74rem;font-weight:700;padding:5px 9px;border-radius:30px;background:#eaf1fb;color:#2456a6;white-space:nowrap}.update-message{white-space:pre-wrap;color:#556780;line-height:1.55}.update-list-item{padding:17px 0;border-bottom:1px solid #eaf0f6}.update-list-item:last-child{border-bottom:0}.update-meta{font-size:.78rem;color:#8290a4}@media(max-width:900px){.update-grid{grid-template-columns:1fr}}
+</style>{% endblock %}
+{% block content %}
+<div class="update-hero"><div class="d-flex gap-3 align-items-start"><div class="rounded-3 bg-white bg-opacity-10 p-3"><i class="bi bi-megaphone fs-3"></i></div><div><h2 class="h4 mb-1">Pengumuman Perkuliahan</h2><p>Kirim informasi resmi ke mahasiswa yang telah disetujui pada kelas Anda. Pengumuman tersimpan di aplikasi; push notification muncul pada perangkat yang telah mengaktifkannya.</p></div></div></div>
+<div class="update-grid">
+<section class="panel"><div class="panel-header"><div><h3>Buat pengumuman</h3><p>Pembatalan kelas tidak dihitung sebagai ketidakhadiran.</p></div></div><div class="panel-body"><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="mb-3"><label class="form-label" for="offering_id">Mata kuliah / kelas</label><select class="form-select" id="offering_id" name="offering_id" required><option value="">Pilih kelas yang diampu</option>{% for offering in offerings %}<option value="{{ offering.id }}">{{ offering.course.code }} · {{ offering.course.name }} — {{ offering.class_code }}</option>{% endfor %}</select></div>
+<div class="mb-3"><label class="form-label" for="kind">Jenis pengumuman</label><select class="form-select" id="kind" name="kind" required>{% for code,label in announcement_types.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select><div class="form-text">Tanggal diperlukan untuk pembatalan atau perubahan jadwal; informasi umum boleh tanpa tanggal.</div></div>
+<div class="mb-3"><label class="form-label" for="meeting_date">Tanggal pertemuan (bila terkait)</label><input class="form-control" id="meeting_date" name="meeting_date" type="date"><div class="form-text">Untuk pembatalan, pilih tanggal yang cocok dengan jadwal mingguan kelas.</div></div>
+<div class="mb-3"><label class="form-label" for="title">Judul</label><input class="form-control" id="title" name="title" maxlength="180" required placeholder="Contoh: Perkuliahan hari ini ditiadakan"></div>
+<div class="mb-3"><label class="form-label" for="message">Keterangan</label><textarea class="form-control" id="message" name="message" rows="5" minlength="5" maxlength="4000" required placeholder="Tuliskan alasan dan informasi tindak lanjut..."></textarea></div>
+<button class="btn btn-primary w-100" type="submit"><i class="bi bi-send me-1"></i>Kirim ke mahasiswa terdaftar</button></form></div></section>
+<section class="panel"><div class="panel-header"><div><h3>Riwayat pengumuman</h3><p>100 pengumuman terakhir dari kelas yang Anda ampu.</p></div><span class="status-pill neutral">{{ announcements|length }} item</span></div><div class="panel-body">{% for item in announcements %}<div class="update-list-item"><div class="d-flex gap-2 justify-content-between align-items-start mb-2"><div><span class="update-type">{{ announcement_types.get(item.kind,item.kind) }}</span><h4 class="h6 mt-2 mb-1">{{ item.title }}</h4><div class="update-meta">{{ item.offering.course.code }} · {{ item.offering.course.name }} — {{ item.offering.class_code }}{% if item.meeting_date %} · {{ item.meeting_date.strftime('%d/%m/%Y') }}{% endif %}</div></div><div class="update-meta text-end">{{ item.created_at.strftime('%d/%m/%Y %H:%M') }}</div></div><div class="update-message">{{ item.message }}</div></div>{% else %}<div class="text-center py-5 text-secondary"><i class="bi bi-megaphone fs-1 d-block mb-2"></i>Belum ada pengumuman.</div>{% endfor %}</div></section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const kind = document.getElementById('kind');
+  const dateField = document.getElementById('meeting_date');
+  if (!kind || !dateField) return;
+  const refreshDateRequirement = () => {
+    const needsDate = kind.value !== 'GENERAL';
+    dateField.required = needsDate;
+    dateField.closest('.mb-3')?.classList.toggle('opacity-75', !needsDate);
+  };
+  kind.addEventListener('change', refreshDateRequirement);
+  refreshDateRequirement();
+})();
+</script>
+{% endblock %}

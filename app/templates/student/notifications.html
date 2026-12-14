@@ -1,4 +1,23 @@
 {% extends 'base.html' %}
 {% set page_description = "Informasi pengajuan mata kuliah dan aktivitas presensi Anda." %}
 {% block content %}
+
+<section class="push-notification-card" aria-label="Pengaturan notifikasi perangkat">
+  <div class="push-notification-card-copy">
+    <div class="push-notification-card-icon"><i class="bi bi-bell-fill" aria-hidden="true"></i></div>
+    <div>
+      <h3>Notifikasi di perangkat ini</h3>
+      <p>Aktifkan agar pengumuman kelas, perubahan jadwal, dan informasi perkuliahan dapat muncul sebagai notifikasi meskipun halaman aplikasi tidak sedang dibuka.</p>
+    </div>
+  </div>
+  <button type="button" id="pushEnableButton" class="push-enable-btn push-enable-btn-panel"
+    data-config-url="{{ url_for('updates.push_public_key') }}"
+    data-subscribe-url="{{ url_for('updates.push_subscribe') }}"
+    data-unsubscribe-url="{{ url_for('updates.push_unsubscribe') }}"
+    data-worker-url="{{ url_for('service_worker') }}"
+    aria-label="Aktifkan notifikasi pada perangkat ini">
+    <i class="bi bi-bell" aria-hidden="true"></i><span>Aktifkan Notifikasi</span>
+  </button>
+</section>
+
 <div class="panel"><div class="panel-body">{% for item in notifications %}<div class="mini-card"><span class="mini-icon"><i class="bi bi-bell"></i></span><div class="mini-copy"><strong>{{ item.title }}</strong><small>{{ item.message }}</small></div><div class="mini-end">{{ item.created_at.strftime('%d/%m/%Y') }}<br>{{ item.created_at.strftime('%H:%M') }}</div></div>{% else %}<div class="empty-state py-5 border-0"><div class="empty-icon"><i class="bi bi-bell-slash"></i></div><h2>Belum ada notifikasi</h2><p>Notifikasi akan muncul ketika ada pembaruan penting pada akun Anda.</p></div>{% endfor %}</div></div>{% endblock %}

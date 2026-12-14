@@ -129,7 +129,15 @@ class ClassOffering(db.Model):
 
     @property
     def delivery_mode_label(self):
-        return "Online" if self.delivery_mode == "ONLINE" else "Tatap Muka"
+        """Summarize the mode of all weekly meetings, including mixed-mode classes."""
+        modes = {
+            (getattr(slot, "delivery_mode", None) or self.delivery_mode or "OFFLINE").upper()
+            for slot in (self.schedules or [])
+        }
+        if len(modes) > 1:
+            return "Campuran"
+        mode = next(iter(modes), (self.delivery_mode or "OFFLINE").upper())
+        return "Online" if mode == "ONLINE" else "Tatap Muka"
 
     @property
     def meetings_per_week(self):
@@ -145,8 +153,23 @@ class ClassSchedule(db.Model):
     start_time = db.Column(db.Time, nullable=False)
     end_time = db.Column(db.Time, nullable=False)
     room = db.Column(db.String(60), nullable=False)
+    # Nullable for backward compatibility with admin/legacy flows; None falls back to ClassOffering.delivery_mode.
+    delivery_mode = db.Column(db.String(20), nullable=True, default=None)  # OFFLINE / ONLINE
+    online_url = db.Column(db.String(500), nullable=True)
 
     offering = db.relationship("ClassOffering", back_populates="schedules")
+
+    @property
+    def effective_delivery_mode(self):
+        return (self.delivery_mode or (self.offering.delivery_mode if self.offering else None) or "OFFLINE").upper()
+
+    @property
+    def delivery_mode_label(self):
+        return "Online" if self.effective_delivery_mode == "ONLINE" else "Tatap Muka"
+
+    @property
+    def effective_online_url(self):
+        return self.online_url or (self.offering.online_url if self.offering else None)
 
     @property
     def weekday_name(self):
@@ -202,6 +225,11 @@ class AttendanceSession(db.Model):
     # Token acak panjang untuk QR URL dan kode pendek yang bisa diketik di desktop.
     access_token = db.Column(db.String(80), nullable=True, unique=True, index=True)
     session_code = db.Column(db.String(12), nullable=True, unique=True, index=True)
+    # Optional geofence for this attendance session. Legacy sessions stay disabled.
+    location_enabled = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    location_lat = db.Column(db.Float, nullable=True)
+    location_lon = db.Column(db.Float, nullable=True)
+    radius_m = db.Column(db.Integer, nullable=False, default=100, server_default="100")
 
     offering = db.relationship("ClassOffering", back_populates="sessions")
     opened_by = db.relationship("User", foreign_keys=[opened_by_id])
@@ -242,6 +270,64 @@ class Notification(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.now, nullable=False)
 
     user = db.relationship("User")
+
+
+
+
+class ClassAnnouncement(db.Model):
+    """A lecturer announcement scoped to one class offering and optionally a meeting date."""
+    __tablename__ = "class_announcements"
+
+    id = db.Column(db.Integer, primary_key=True)
+    offering_id = db.Column(db.Integer, db.ForeignKey("class_offerings.id"), nullable=False, index=True)
+    meeting_date = db.Column(db.Date, nullable=True, index=True)
+    kind = db.Column(db.String(24), nullable=False, default="GENERAL", index=True)
+    title = db.Column(db.String(180), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    created_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now, index=True)
+
+    offering = db.relationship("ClassOffering")
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+
+
+class LeaveRequest(db.Model):
+    """Student leave request for a specific class offering and calendar date."""
+    __tablename__ = "leave_requests"
+
+    id = db.Column(db.Integer, primary_key=True)
+    student_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    offering_id = db.Column(db.Integer, db.ForeignKey("class_offerings.id"), nullable=False, index=True)
+    meeting_date = db.Column(db.Date, nullable=False, index=True)
+    leave_type = db.Column(db.String(32), nullable=False)
+    custom_type = db.Column(db.String(100), nullable=True)
+    reason = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="PENDING", index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now, index=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    review_note = db.Column(db.String(255), nullable=True)
+
+    student = db.relationship("User", foreign_keys=[student_id])
+    offering = db.relationship("ClassOffering")
+    reviewed_by = db.relationship("User", foreign_keys=[reviewed_by_id])
+
+    __table_args__ = (db.UniqueConstraint("student_id", "offering_id", "meeting_date", name="uq_leave_student_offering_date"),)
+
+
+class PushSubscription(db.Model):
+    """Browser/device endpoint for Web Push. Endpoint itself is not indexed due to URL length."""
+    __tablename__ = "push_subscriptions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    endpoint = db.Column(db.Text, nullable=False)
+    endpoint_hash = db.Column(db.String(64), nullable=False, unique=True, index=True)
+    p256dh = db.Column(db.String(200), nullable=False)
+    auth = db.Column(db.String(100), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+
+    user = db.relationship("User", foreign_keys=[user_id])
 
 
 class ActivityLog(db.Model):

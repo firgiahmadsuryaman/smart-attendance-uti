@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="theme-color" content="#173866">
+  <link rel="manifest" href="{{ url_for('pwa_manifest') }}">
   <title>{{ page_title or 'Smart Attendance' }} · Teknokrat</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,7 +13,36 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
+  <style>
+    .topbar-logout-form { margin: 0; flex: 0 0 auto; }
+    .topbar-logout-button { color: #b42318; border: 1px solid #f2c7c4; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; white-space: nowrap; }
+    .topbar-logout-button:hover, .topbar-logout-button:focus { background: #fff1f0; color: #8f1d16; }
+    .topbar-logout-label { display: none; }
+    @media (max-width: 575.98px) {
+      .topbar-actions { gap: .4rem; }
+      .topbar-profile { display: none; }
+      .topbar-logout-button { width: auto; min-width: 76px; height: 40px; padding: 0 .7rem; }
+      .topbar-logout-label { display: inline; font-size: .76rem; font-weight: 700; }
+    }
+    @media (max-width: 360px) {
+      .topbar-logout-button { min-width: 68px; padding: 0 .5rem; }
+      .topbar-logout-label { font-size: .7rem; }
+    }
+    .push-enable-btn{border:1px solid #c8d8ed;background:#fff;color:#1e4f91;border-radius:10px;padding:9px 11px;display:inline-flex;align-items:center;gap:7px;font-size:.78rem;font-weight:700;white-space:nowrap}
+    .push-enable-btn:hover{background:#edf4ff;border-color:#8eafe0}.push-enable-btn.is-enabled{background:#e7f7ef;border-color:#a8dfc1;color:#147746}.push-enable-btn:disabled{opacity:.65;cursor:wait}
+    @media(max-width:575.98px){.push-enable-btn{padding:9px;min-width:40px;justify-content:center}.push-enable-btn span{display:none}}
+    .push-notification-card{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 20px;padding:18px;border:1px solid #d9e5f3;border-radius:16px;background:linear-gradient(135deg,#f8fbff,#fff)}
+    .push-notification-card-copy{display:flex;align-items:flex-start;gap:12px;min-width:0}
+    .push-notification-card-icon{width:42px;height:42px;flex:0 0 42px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#e6efff;color:#2456a6;font-size:1.15rem}
+    .push-notification-card h3{font-size:1rem;font-weight:800;color:#173866;margin:0 0 5px}
+    .push-notification-card p{font-size:.88rem;line-height:1.5;color:#62728a;margin:0;max-width:640px}
+    .push-enable-btn.push-enable-btn-panel{flex:0 0 auto;min-height:46px;padding:11px 16px;justify-content:center;border-radius:11px;font-size:.88rem;white-space:normal}
+    .push-enable-btn.push-enable-btn-panel span{display:inline}
+    @media(max-width:575.98px){.push-notification-card{display:block;padding:15px;margin-bottom:16px}.push-notification-card-copy{margin-bottom:14px}.push-enable-btn.push-enable-btn-panel{display:flex;width:100%;min-height:48px;padding:12px 14px}.push-enable-btn.push-enable-btn-panel span{display:inline!important;font-size:.9rem}}
+
+  </style>
   {% block head %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/professional-dialogs.css') }}">
 </head>
 <body class="{% if current_user.is_authenticated %}app-body{% else %}auth-body{% endif %}">
 {% if current_user.is_authenticated %}
@@ -40,10 +71,14 @@
       {% elif current_user.role == 'lecturer' %}
         <a class="side-link {% if request.endpoint == 'lecturer.dashboard' %}active{% endif %}" href="{{ url_for('lecturer.dashboard') }}"><i class="bi bi-grid-1x2"></i><span>Dashboard</span></a>
         <a class="side-link {% if request.endpoint in ['lecturer.classes','lecturer.class_detail'] %}active{% endif %}" href="{{ url_for('lecturer.classes') }}"><i class="bi bi-journal-bookmark"></i><span>Kelas Diampu</span></a>
+        <a class="side-link {% if request.endpoint in ['lecturer.enrollments','lecturer.review_enrollment'] %}active{% endif %}" href="{{ url_for('lecturer.enrollments') }}"><i class="bi bi-person-check"></i><span>Persetujuan Mahasiswa <span class="nav-count">{{ pending_enrollments if pending_enrollments else '' }}</span></span></a>
         <a class="side-link {% if request.endpoint == 'lecturer.add_teaching' %}active{% endif %}" href="{{ url_for('lecturer.add_teaching') }}"><i class="bi bi-journal-plus"></i><span>Input Mata Kuliah</span></a>
         <a class="side-link {% if request.endpoint in ['lecturer.schedule','lecturer.download_schedule_pdf','lecturer.download_schedule_xlsx'] %}active{% endif %}" href="{{ url_for('lecturer.schedule') }}"><i class="bi bi-calendar-week"></i><span>Jadwal Mengajar</span></a>
         <a class="side-link {% if request.endpoint in ['lecturer.statistics','lecturer.export_statistics_xlsx','lecturer.export_statistics_pdf'] %}active{% endif %}" href="{{ url_for('lecturer.statistics') }}"><i class="bi bi-bar-chart-line"></i><span>Statistik Kehadiran</span></a>
-        <a class="side-link {% if request.endpoint == 'lecturer.session_detail' %}active{% endif %}" href="{{ url_for('lecturer.classes') }}"><i class="bi bi-camera-video"></i><span>Monitoring Presensi</span></a>
+        <a class="side-link {% if request.endpoint == 'updates.lecturer_announcements' %}active{% endif %}" href="{{ url_for('updates.lecturer_announcements') }}"><i class="bi bi-megaphone"></i><span>Pengumuman Kelas</span></a>
+        <a class="side-link {% if request.endpoint in ['updates.lecturer_leave_requests','updates.review_leave_request'] %}active{% endif %}" href="{{ url_for('updates.lecturer_leave_requests') }}"><i class="bi bi-file-earmark-medical"></i><span>Pengajuan Izin Mahasiswa</span></a>
+        <a class="side-link {% if request.endpoint == 'updates.lecturer_notifications' %}active{% endif %}" href="{{ url_for('updates.lecturer_notifications') }}"><i class="bi bi-bell"></i><span>Notifikasi <span class="nav-count">{{ unread_notifications if unread_notifications else '' }}</span></span></a>
+        <a class="side-link {% if request.endpoint in ['lecturer.monitoring','lecturer.session_detail'] %}active{% endif %}" href="{{ url_for('lecturer.monitoring') }}"><i class="bi bi-camera-video"></i><span>Monitoring Presensi</span></a>
       {% else %}
         <a class="side-link {% if request.endpoint == 'student.dashboard' %}active{% endif %}" href="{{ url_for('student.dashboard') }}"><i class="bi bi-grid-1x2"></i><span>Dashboard</span></a>
         <div class="side-section">AKADEMIK</div>
@@ -55,16 +90,14 @@
         <a class="side-link {% if request.endpoint == 'student.history' %}active{% endif %}" href="{{ url_for('student.history') }}"><i class="bi bi-clock-history"></i><span>Riwayat Presensi</span></a>
         <a class="side-link {% if request.endpoint == 'student.summary' %}active{% endif %}" href="{{ url_for('student.summary') }}"><i class="bi bi-bar-chart-line"></i><span>Rekap Kehadiran</span></a>
         <a class="side-link {% if request.endpoint == 'student.notifications' %}active{% endif %}" href="{{ url_for('student.notifications') }}"><i class="bi bi-bell"></i><span>Notifikasi</span></a>
+        <a class="side-link {% if request.endpoint == 'updates.student_announcements' %}active{% endif %}" href="{{ url_for('updates.student_announcements') }}"><i class="bi bi-megaphone"></i><span>Pengumuman Kelas</span></a>
+        <a class="side-link {% if request.endpoint == 'updates.student_leave_requests' %}active{% endif %}" href="{{ url_for('updates.student_leave_requests') }}"><i class="bi bi-file-earmark-medical"></i><span>Ajukan Izin</span></a>
         <a class="side-link {% if request.endpoint == 'student.profile' %}active{% endif %}" href="{{ url_for('student.profile') }}"><i class="bi bi-person-circle"></i><span>Profil Saya</span></a>
       {% endif %}
     </nav>
     <div class="sidebar-bottom">
       <div class="sidebar-user-avatar">{{ current_user.full_name[:1]|upper }}</div>
       <div class="sidebar-user-copy"><strong>{{ current_user.full_name }}</strong><small>{{ current_user.role_label }}</small></div>
-      <form method="post" action="{{ url_for('auth.logout') }}" class="ms-auto">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="icon-button logout-button" type="submit" title="Keluar"><i class="bi bi-box-arrow-right"></i></button>
-      </form>
     </div>
   </aside>
 
@@ -73,7 +106,11 @@
       <button class="icon-button mobile-menu-button" id="sidebarToggle" type="button" aria-label="Buka navigasi"><i class="bi bi-list"></i></button>
       <div class="topbar-title"><h1>{{ page_title or 'Dashboard' }}</h1>{% if page_description %}<span class="topbar-separator" aria-hidden="true"></span><p class="topbar-description" title="{{ page_description }}">{{ page_description }}</p>{% endif %}</div>
       <div class="topbar-actions">
-        {% if current_user.role == 'student' %}<a class="topbar-action" href="{{ url_for('student.notifications') }}" title="Notifikasi"><i class="bi bi-bell"></i></a>{% endif %}
+        {% if current_user.role == 'student' %}<a class="topbar-action" href="{{ url_for('student.notifications') }}" title="Notifikasi"><i class="bi bi-bell"></i></a>{% elif current_user.role == 'lecturer' %}<a class="topbar-action" href="{{ url_for('updates.lecturer_notifications') }}" title="Notifikasi"><i class="bi bi-bell"></i></a>{% endif %}
+        <form method="post" action="{{ url_for('auth.logout') }}" class="topbar-logout-form" aria-label="Keluar dari akun">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="icon-button logout-button topbar-logout-button" type="submit" title="Keluar" aria-label="Keluar"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span class="topbar-logout-label">Keluar</span></button>
+        </form>
       </div>
     </header>
     <main class="page-content">
@@ -92,7 +129,9 @@
   {% block auth_content %}{% endblock %}
 {% endif %}
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/professional-dialogs.js') }}"></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/push-notifications.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

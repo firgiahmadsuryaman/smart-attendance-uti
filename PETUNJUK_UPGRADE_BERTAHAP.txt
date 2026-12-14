@@ -1,0 +1,44 @@
+SMART ATTENDANCE UTI — UPGRADE PENGUMUMAN, IZIN, DAN PUSH NOTIFICATION
+
+FITUR YANG DITAMBAHKAN
+1. Dosen dapat mengirim pengumuman ke mahasiswa yang telah disetujui mengambil kelas itu: kelas ditiadakan, perubahan jadwal, dialihkan online, atau informasi umum.
+2. Mahasiswa memiliki halaman pengumuman kelas dan formulir pengajuan izin/sakit/keperluan lain dengan keterangan.
+3. Dosen dapat menyetujui atau menolak pengajuan. Persetujuan dicatat sebagai status Izin (EXCUSED); penolakan dicatat sebagai Tidak Hadir (ABSENT).
+4. Status Izin terpisah dalam statistik dosen, ringkasan kehadiran mahasiswa, halaman monitoring, serta label status presensi.
+5. Kelas yang ditiadakan tidak dihitung sebagai sesi yang dilaksanakan dan tidak menambah Tidak Hadir. Pembatalan ditolak bila sesi sudah punya catatan presensi agar riwayat tidak terhapus.
+6. Fondasi PWA, tombol Aktifkan Notifikasi, Service Worker, dan endpoint langganan Web Push tersedia. Push di luar website perlu dikonfigurasi di Tahap 2.
+7. Memperbaiki menu Monitoring Presensi agar membuka halaman monitoring dan memperbarui grafik/ringkasan statistik dosen.
+
+TAHAP 1 — PASANG FITUR DALAM APLIKASI
+1. Backup seluruh folder proyek yang sedang digunakan.
+2. Hentikan Flask dengan Ctrl+C.
+3. Ekstrak seluruh isi ZIP ini ke folder proyek yang berisi run.py. Gabungkan folder app/ dan scripts/. Jika Windows menanyakan Replace/Skip, pilih Replace untuk file yang memang ada dalam paket ini.
+4. Buka CMD di root proyek dan aktifkan virtual environment:
+   .venv\Scripts\activate
+5. Jalankan perintah satu per satu dan tunggu hasilnya:
+   python scripts/patch_lecturer_monitoring_stats.py
+   python scripts/upgrade_academic_updates.py
+   python scripts/migrate_academic_updates.py
+6. Jika migrasi menyatakan selesai, jalankan:
+   python run.py
+7. Tes fungsi dalam website terlebih dahulu:
+   - Dosen > Pengumuman Kelas; kirim pemberitahuan untuk satu kelas uji.
+   - Mahasiswa terdaftar > Pengumuman Kelas dan Notifikasi.
+   - Mahasiswa > Ajukan Izin; isi jenis dan alasan.
+   - Dosen > Pengajuan Izin Mahasiswa; setujui lalu coba penolakan pada pengajuan uji lain.
+   - Statistik Kehadiran: pastikan Izin dan Tidak Hadir terpisah.
+   - Monitoring Presensi: pastikan tidak lagi dialihkan ke Kelas Diampu.
+
+PENTING UNTUK DATA LAMA
+- Jangan menghapus atau mengganti .env, .venv, instance/, atau file database.
+- Script upgrade membuat backup file sumber yang diedit di backups/academic_updates_... .
+- Script migrasi hanya membuat tabel baru yang belum ada; tidak menghapus atau membuat ulang tabel lama.
+- Bila satu langkah menghasilkan error, berhenti dan simpan seluruh error CMD sebelum mencoba langkah berikutnya.
+
+BATASAN SAAT INI
+- Pengumuman perubahan jadwal / alih online mengirim informasi kepada mahasiswa, tetapi tidak otomatis mengedit jadwal mingguan utama. Tuliskan waktu atau tautan baru pada isi pengumuman.
+- Formulir izin memilih kelas dan tanggal. Bila kelas yang sama mempunyai beberapa sesi terpisah pada tanggal kalender yang sama, versi ini belum membedakan slot sesi satu per satu.
+
+TAHAP 2 — AKTIFKAN PUSH DI LUAR WEBSITE (LAKUKAN SETELAH TAHAP 1 BERHASIL)
+Ikuti VAPID_SETUP.txt. Tahap ini memasang pywebpush, membuat kunci VAPID, dan menyimpan konfigurasi ke .env.
+Push memerlukan koneksi HTTPS yang dipercaya dan izin browser di masing-masing perangkat. Jangan bagikan atau commit VAPID_PRIVATE_KEY ke GitHub.

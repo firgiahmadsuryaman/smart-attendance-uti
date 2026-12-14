@@ -72,13 +72,14 @@
           <td><span class="primary-text">{{ o.course.name }}</span><span class="secondary-text">{{ o.course.code }} · Semester {{ o.course.recommended_semester or '-' }} · {{ o.semester.name }}</span><span class="secondary-text">{{ o.course.program.name }} · {{ 'Wajib' if o.course.course_type == 'W' else 'Pilihan' }}</span></td>
           <td>{{ o.class_code }}<span class="secondary-text">{{ o.course.credits }} SKS</span></td>
           <td><span class="primary-text">{{ o.lecturer.full_name }}</span><span class="secondary-text">{{ o.lecturer.employee_id or 'Dosen pengampu' }}</span></td>
-          <td>{% for slot in o.schedules %}<div class="schedule-compact-line"><strong>{{ slot.weekday_name }}</strong><span>{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}</span><small>{{ slot.room }}</small></div>{% else %}<span class="muted">Jadwal belum tersedia</span>{% endfor %}</td>
+          <td>{% for slot in o.schedules %}<div class="schedule-compact-line"><strong>{{ slot.weekday_name }}</strong><span>{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}</span><small>{{ slot.delivery_mode_label }} · {{ slot.room }}</small>{% if slot.effective_delivery_mode == 'ONLINE' and slot.effective_online_url %}<small><a href="{{ slot.effective_online_url }}" target="_blank" rel="noopener">Buka tautan online</a></small>{% endif %}</div>{% else %}<span class="muted">Jadwal belum tersedia</span>{% endfor %}</td>
           <td><span class="status-pill {{ 'info' if o.delivery_mode == 'ONLINE' else 'neutral' }}">{{ 'Online' if o.delivery_mode == 'ONLINE' else 'Tatap muka' }}</span>{% if o.delivery_mode == 'ONLINE' and o.online_url %}<a class="secondary-text d-block" href="{{ o.online_url }}" target="_blank" rel="noopener">Tautan kelas</a>{% endif %}</td>
           <td>{{ o.enrollments|selectattr('status','equalto','APPROVED')|list|length }}/{{ o.capacity }}<span class="secondary-text">peserta disetujui</span></td>
           <td>
             {% if enrol %}
               <span class="status-pill {{ 'success' if enrol.status=='APPROVED' else ('warning' if enrol.status=='PENDING' else 'danger') }}">{{ {'APPROVED':'Disetujui','PENDING':'Menunggu','REJECTED':'Ditolak'}.get(enrol.status,enrol.status) }}</span>
               {% if enrol.review_note %}<span class="secondary-text">{{ enrol.review_note }}</span>{% endif %}
+              {% if enrol.status == 'REJECTED' and active_semester and active_semester.enrollment_open %}<form method="post" class="mt-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="offering_id" value="{{ o.id }}"><button class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-repeat me-1"></i>Ajukan ulang</button></form>{% endif %}
             {% elif active_semester and active_semester.enrollment_open %}
               <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="offering_id" value="{{ o.id }}"><button class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Ajukan kelas</button></form>
             {% else %}<span class="muted">Periode ditutup</span>{% endif %}
@@ -94,7 +95,7 @@
 
 <section class="panel">
   <div class="panel-header"><div><h3>Riwayat pengajuan saya</h3><p>Status setiap permohonan pengambilan mata kuliah.</p></div></div>
-  <div class="table-wrap"><table class="table align-middle"><thead><tr><th>Mata kuliah</th><th>Kelas</th><th>Semester akademik</th><th>Status</th><th>Catatan Admin</th></tr></thead><tbody>
+  <div class="table-wrap"><table class="table align-middle"><thead><tr><th>Mata kuliah</th><th>Kelas</th><th>Semester akademik</th><th>Status</th><th>Catatan Peninjau</th></tr></thead><tbody>
     {% for e in enrollments %}<tr><td><span class="primary-text">{{ e.offering.course.name }}</span><span class="secondary-text">{{ e.offering.course.code }}</span></td><td>{{ e.offering.class_code }}</td><td>{{ e.offering.semester.name }}</td><td><span class="status-pill {{ 'success' if e.status=='APPROVED' else ('warning' if e.status=='PENDING' else 'danger') }}">{{ {'APPROVED':'Disetujui','PENDING':'Menunggu','REJECTED':'Ditolak'}.get(e.status,e.status) }}</span></td><td>{{ e.review_note or '-' }}</td></tr>
     {% else %}<tr><td colspan="5" class="text-center py-4 muted">Anda belum mengajukan mata kuliah.</td></tr>{% endfor %}
   </tbody></table></div>

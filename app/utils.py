@@ -48,7 +48,7 @@ def finalize_expired_sessions(now=None):
     Called on authenticated requests so expired sessions are finalized even if
     the lecturer does not return to the class detail page immediately.
     """
-    from .models import AttendanceSession, CourseEnrollment, Attendance, ActivityLog
+    from .models import AttendanceSession, CourseEnrollment, Attendance, ActivityLog, LeaveRequest
 
     now = now or datetime.now()
     expired = AttendanceSession.query.filter(
@@ -65,15 +65,19 @@ def finalize_expired_sessions(now=None):
                 offering_id=session.offering_id, status="APPROVED"
             ).all()
             existing_ids = {row.student_id for row in Attendance.query.filter_by(session_id=session.id).all()}
+            approved_leave_ids = {item.student_id for item in LeaveRequest.query.filter_by(
+                offering_id=session.offering_id, meeting_date=session.opened_at.date(), status="APPROVED"
+            ).all()}
             missing = 0
             for enrollment in approved:
                 if enrollment.student_id not in existing_ids:
+                    excused = enrollment.student_id in approved_leave_ids
                     db.session.add(Attendance(
                         session_id=session.id,
                         student_id=enrollment.student_id,
-                        status="ABSENT",
+                        status="EXCUSED" if excused else "ABSENT",
                         checked_in_at=None,
-                        verification_method="SESSION_FINALIZATION",
+                        verification_method="LEAVE_APPROVED" if excused else "SESSION_FINALIZATION",
                     ))
                     missing += 1
             session.status = "CLOSED"

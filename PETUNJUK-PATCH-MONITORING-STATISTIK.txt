@@ -1,0 +1,30 @@
+PATCH MONITORING PRESENSI & STATISTIK DOSEN — SMART ATTENDANCE UTI
+
+Masalah yang diperbaiki:
+1. Menu Monitoring Presensi sebelumnya mengarah ke Kelas Diampu karena href sidebar memakai endpoint lecturer.classes.
+2. Grafik statistik bisa kosong apabila template lama tidak cocok dengan struktur chart_payload pada route statistics. Template statistik diganti dengan ringkasan berbasis data backend dan grafik batang bertumpuk berbasis CSS, sehingga tidak bergantung pada pemuatan Chart.js.
+
+CARA MEMASANG
+1. Hentikan Flask dengan Ctrl+C.
+2. Backup folder proyek jika belum dilakukan.
+3. Ekstrak ZIP ini ke folder utama proyek yang berisi run.py; izinkan file template baru ditambahkan/diganti.
+4. Pastikan file-file berikut ada:
+   - app/templates/lecturer/statistics.html
+   - app/templates/lecturer/monitoring.html
+   - scripts/patch_lecturer_monitoring_stats.py
+5. Dari CMD pada folder utama proyek dengan (.venv) aktif, jalankan:
+   python scripts/patch_lecturer_monitoring_stats.py
+6. Jalankan ulang:
+   python run.py
+7. Muat ulang browser dengan Ctrl+F5.
+
+Patch script membuat backup lecturer.py dan base.html sebelum modifikasi. Patch tidak menyentuh database, akun, .env, .venv, atau paket face recognition.
+
+Fitur Monitoring Presensi:
+- Daftar sesi dari kelas milik dosen yang sedang login saja.
+- Filter Semua sesi, Aktif sekarang, atau Ditutup/kedaluwarsa.
+- Tautan Monitor membuka detail sesi terkait.
+
+Catatan statistik:
+- Persentase menggunakan sesi presensi yang sudah ditutup/final.
+- Grafik ringkasan kelas menampilkan jumlah hadir, terlambat, dan tidak hadir.

@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% set page_description = "Pantau sesi presensi pada mata kuliah yang Anda ampu. Buka detail untuk melihat QR/token dan status setiap mahasiswa." %}
+{% block head %}
+<style>
+.monitor-filter{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.monitor-filter .filter-field{min-width:190px;flex:1}.monitor-filter .form-label{font-size:.78rem;font-weight:700;color:#63748b}.monitor-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}.monitor-kpi{background:#fff;border:1px solid #e0e8f2;border-radius:14px;padding:18px 20px;box-shadow:0 4px 14px rgba(16,42,78,.035)}.monitor-kpi small{display:block;color:#74849a;font-size:.78rem}.monitor-kpi strong{display:block;color:#142f56;font-size:1.65rem;margin-top:4px}.monitor-status{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:5px 9px;font-size:.75rem;font-weight:700;white-space:nowrap}.monitor-status.active{background:#e7f8ef;color:#137548}.monitor-status.closed{background:#eef2f7;color:#526276}.monitor-counts{display:flex;gap:6px;flex-wrap:wrap}.monitor-counts span{padding:4px 7px;border-radius:7px;background:#f4f7fb;color:#33455d;font-size:.74rem;white-space:nowrap}.monitor-counts .present{background:#e8f8ef;color:#137548}.monitor-counts .late{background:#fff4e5;color:#9a5800}.monitor-counts .excused{background:#f2edff;color:#6840a8}.monitor-counts .absent{background:#fff0f1;color:#b42332}.monitor-empty{text-align:center;padding:34px 16px;color:#728197}.monitor-empty i{font-size:2rem;display:block;margin-bottom:8px;color:#92a2b7}@media(max-width:700px){.monitor-kpis{grid-template-columns:1fr}.monitor-filter .filter-field{min-width:100%}.monitor-table td,.monitor-table th{white-space:nowrap}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <div class="page-intro-actions"><a class="btn btn-light" href="{{ url_for('lecturer.classes') }}"><i class="bi bi-journal-bookmark me-1"></i>Kelas Diampu</a></div>
+</div>
+<div class="monitor-kpis">
+  <div class="monitor-kpi"><small>Sesi aktif sekarang</small><strong>{{ monitoring_rows|selectattr('active_now')|list|length }}</strong></div>
+  <div class="monitor-kpi"><small>Sesi dalam daftar</small><strong>{{ monitoring_rows|length }}</strong></div>
+  <div class="monitor-kpi"><small>Terakhir diperbarui</small><strong style="font-size:1.1rem">{{ now.strftime('%d/%m/%Y %H:%M') }}</strong></div>
+</div>
+<section class="panel mb-4">
+  <div class="panel-body">
+    <form method="get" action="{{ url_for('lecturer.monitoring') }}" class="monitor-filter">
+      <div class="filter-field"><label class="form-label" for="status">Status sesi</label><select class="form-select" id="status" name="status"><option value="ALL" {% if status_filter=='ALL' %}selected{% endif %}>Semua sesi</option><option value="ACTIVE" {% if status_filter=='ACTIVE' %}selected{% endif %}>Aktif sekarang</option><option value="CLOSED" {% if status_filter=='CLOSED' %}selected{% endif %}>Ditutup / kedaluwarsa</option></select></div>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>Terapkan filter</button>
+      <a class="btn btn-light" href="{{ url_for('lecturer.monitoring') }}"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+    </form>
+  </div>
+</section>
+<section class="panel">
+  <div class="panel-header"><div><h3>Daftar sesi presensi</h3><p>Menampilkan maksimal 100 sesi terbaru dari kelas yang Anda ampu.</p></div><a class="btn btn-sm btn-outline-primary" href="{{ url_for('lecturer.monitoring', status=status_filter) }}"><i class="bi bi-arrow-clockwise me-1"></i>Perbarui</a></div>
+  <div class="table-wrap"><table class="table monitor-table"><thead><tr><th>Mata kuliah / kelas</th><th>Pertemuan</th><th>Dibuka</th><th>Peserta</th><th>Status kehadiran</th><th>Status sesi</th><th>Aksi</th></tr></thead><tbody>
+  {% for row in monitoring_rows %}{% set session = row.session %}<tr>
+    <td><span class="primary-text">{{ session.offering.course.code }} · {{ session.offering.course.name }}</span><span class="secondary-text">Kelas {{ session.offering.class_code }}</span></td>
+    <td><span class="primary-text">{{ session.title or ('Pertemuan ' ~ session.session_number) }}</span><span class="secondary-text">Sesi #{{ session.session_number }}</span></td>
+    <td>{{ session.opened_at.strftime('%d/%m/%Y %H:%M') if session.opened_at else '-' }}<span class="secondary-text">Tutup: {{ session.closes_at.strftime('%H:%M') if session.closes_at else '-' }}</span></td>
+    <td>{{ row.recorded }} / {{ row.participants }}<span class="secondary-text">sudah tercatat</span></td>
+    <td><div class="monitor-counts"><span class="present">Hadir {{ row.present }}</span><span class="late">Terlambat {{ row.late }}</span><span class="excused">Izin {{ row.excused }}</span><span class="absent">Tidak hadir {{ row.absent }}</span></div></td>
+    <td>{% if row.cancelled %}<span class="monitor-status closed"><i class="bi bi-calendar-x"></i>Ditiadakan</span>{% elif row.active_now %}<span class="monitor-status active"><i class="bi bi-broadcast"></i>Aktif</span>{% else %}<span class="monitor-status closed"><i class="bi bi-lock"></i>Ditutup</span>{% endif %}</td>
+    <td><a class="btn btn-sm btn-primary" href="{{ url_for('lecturer.session_detail', session_id=session.id) }}"><i class="bi bi-display me-1"></i>Monitor</a></td>
+  </tr>{% else %}<tr><td colspan="7"><div class="monitor-empty"><i class="bi bi-camera-video"></i><strong>Tidak ada sesi yang cocok</strong><div>Belum ada sesi presensi untuk filter ini. Buka kelas dari menu Kelas Diampu untuk membuat sesi baru.</div><a class="btn btn-sm btn-outline-primary mt-3" href="{{ url_for('lecturer.classes') }}">Lihat kelas diampu</a></div></td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

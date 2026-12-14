@@ -240,18 +240,24 @@ def _time_or_error(value):
 
 
 def _submitted_schedule_slots(delivery_mode, default_room=""):
-    """Parse one or more weekly schedule rows from a repeated form."""
+    """Parse weekly slots; prefer per-slot mode/link, while accepting legacy global fields."""
     weekdays = request.form.getlist("weekday[]") or ([request.form.get("weekday")] if request.form.get("weekday") is not None else [])
     starts = request.form.getlist("start_time[]") or ([request.form.get("start_time")] if request.form.get("start_time") else [])
     ends = request.form.getlist("end_time[]") or ([request.form.get("end_time")] if request.form.get("end_time") else [])
     rooms = request.form.getlist("room[]") or ([request.form.get("room", "")] if weekdays else [])
+    modes = request.form.getlist("delivery_mode[]")
+    online_urls = request.form.getlist("online_url[]")
+    fallback_mode = (delivery_mode or "OFFLINE").upper()
+    fallback_url = (request.form.get("online_url") or "").strip() or None
     slots = []
-    max_rows = max(len(weekdays), len(starts), len(ends), len(rooms))
+    max_rows = max(len(weekdays), len(starts), len(ends), len(rooms), len(modes), len(online_urls))
     for index in range(max_rows):
         weekday_value = weekdays[index] if index < len(weekdays) else ""
         start_value = starts[index] if index < len(starts) else ""
         end_value = ends[index] if index < len(ends) else ""
         room_value = rooms[index] if index < len(rooms) else ""
+        slot_mode = (modes[index] if index < len(modes) and modes[index] else fallback_mode).upper()
+        slot_url = (online_urls[index] if index < len(online_urls) else fallback_url or "").strip() or None
         if not str(weekday_value).strip() and not str(start_value).strip() and not str(end_value).strip():
             continue
         try:
@@ -260,14 +266,19 @@ def _submitted_schedule_slots(delivery_mode, default_room=""):
             end_time = _time_or_error(end_value)
         except (ValueError, TypeError):
             raise ValueError("Setiap slot jadwal harus memiliki hari, jam mulai, dan jam selesai yang valid.")
+        if slot_mode not in ("OFFLINE", "ONLINE"):
+            raise ValueError("Pilih moda Online atau Tatap Muka untuk setiap slot jadwal.")
         room = (room_value or default_room or "").strip()
-        if delivery_mode == "ONLINE":
-            room = room or "Online"
+        if slot_mode == "ONLINE":
+            room = "Online"
         if weekday not in range(7) or start_time >= end_time:
             raise ValueError("Hari dan rentang jam pada jadwal tidak valid.")
-        if delivery_mode == "OFFLINE" and not room:
-            raise ValueError("Ruang wajib diisi untuk perkuliahan tatap muka.")
-        slots.append({"weekday": weekday, "start_time": start_time, "end_time": end_time, "room": room or "Online"})
+        if slot_mode == "OFFLINE" and not room:
+            raise ValueError("Ruang wajib diisi untuk setiap pertemuan tatap muka.")
+        if slot_url and not slot_url.lower().startswith(("https://", "http://")):
+            raise ValueError("Tautan pertemuan online harus menggunakan http:// atau https://.")
+        slots.append({"weekday": weekday, "start_time": start_time, "end_time": end_time,
+                      "room": room or "Online", "delivery_mode": slot_mode, "online_url": slot_url})
     if not slots:
         raise ValueError("Tambahkan minimal satu slot jadwal mingguan.")
     for index, one in enumerate(slots):
@@ -288,8 +299,8 @@ def _find_schedule_conflict(semester_id, weekday, start_time, end_time, room, le
         overlaps = start_time < existing.end_time and existing.start_time < end_time
         if not overlaps:
             continue
-        same_mode = (existing.offering.delivery_mode or "OFFLINE") == delivery_mode
-        if delivery_mode == "OFFLINE" and same_mode and existing.room.strip().casefold() == room.strip().casefold():
+        existing_mode = getattr(existing, "effective_delivery_mode", None) or (existing.offering.delivery_mode or "OFFLINE")
+        if delivery_mode == "OFFLINE" and existing_mode == "OFFLINE" and existing.room.strip().casefold() == room.strip().casefold():
             return f"Ruang {room} bentrok dengan {existing.offering.course.code} {existing.offering.class_code} pada waktu yang sama."
         if existing.offering.lecturer_id == lecturer_id:
             return f"Dosen tersebut sudah mengajar {existing.offering.course.code} {existing.offering.class_code} pada waktu yang sama."
@@ -298,8 +309,9 @@ def _find_schedule_conflict(semester_id, weekday, start_time, end_time, room, le
 
 def _validate_slots(semester, lecturer, slots, delivery_mode, exclude_offering_id=None):
     for slot in slots:
+        slot_mode = slot.get("delivery_mode") or delivery_mode
         conflict = _find_schedule_conflict(semester.id, slot["weekday"], slot["start_time"], slot["end_time"],
-                                           slot["room"], lecturer.id, exclude_offering_id, delivery_mode)
+                                           slot["room"], lecturer.id, exclude_offering_id, slot_mode)
         if conflict:
             raise ValueError(conflict)
 
@@ -346,12 +358,13 @@ def offerings():
                     raise ValueError("Pilih mata kuliah aktif dari katalog atau lengkapi data mata kuliah baru.")
             if not semester or not lecturer or lecturer.role != "lecturer" or not class_code:
                 raise ValueError("Lengkapi semester, dosen, dan kode kelas.")
-            if capacity < 1 or delivery_mode not in ("OFFLINE", "ONLINE"):
-                raise ValueError("Kapasitas atau mode perkuliahan tidak valid.")
-            if delivery_mode == "ONLINE" and online_url and not online_url.lower().startswith(("https://", "http://")):
-                raise ValueError("Tautan kuliah online harus menggunakan http:// atau https://.")
+            if capacity < 1:
+                raise ValueError("Kapasitas mahasiswa tidak valid.")
             slots = _submitted_schedule_slots(delivery_mode)
             _validate_slots(semester, lecturer, slots, delivery_mode)
+            slot_modes = {slot["delivery_mode"] for slot in slots}
+            delivery_mode = "ONLINE" if slot_modes == {"ONLINE"} else "OFFLINE"
+            online_url = next((slot["online_url"] for slot in slots if slot["delivery_mode"] == "ONLINE" and slot.get("online_url")), None)
             offering = ClassOffering(course=course, semester=semester, lecturer=lecturer,
                 class_code=class_code, capacity=capacity, status="OPEN", delivery_mode=delivery_mode,
                 online_url=online_url, created_by_id=current_user.id)
@@ -383,12 +396,13 @@ def edit_offering(offering_id):
             status = request.form.get("status", "OPEN")
             delivery_mode = (request.form.get("delivery_mode") or "OFFLINE").upper()
             online_url = (request.form.get("online_url") or "").strip() or None
-            if not lecturer or lecturer.role != "lecturer" or not class_code or capacity < 1 or status not in ("OPEN", "CLOSED") or delivery_mode not in ("OFFLINE", "ONLINE"):
+            if not lecturer or lecturer.role != "lecturer" or not class_code or capacity < 1 or status not in ("OPEN", "CLOSED"):
                 raise ValueError("Periksa kembali data kelas.")
-            if delivery_mode == "ONLINE" and online_url and not online_url.lower().startswith(("https://", "http://")):
-                raise ValueError("Tautan kuliah online harus menggunakan http:// atau https://.")
-            slots = _submitted_schedule_slots(delivery_mode)
+            slots = _submitted_schedule_slots(delivery_mode, offering.online_url)
             _validate_slots(offering.semester, lecturer, slots, delivery_mode, exclude_offering_id=offering.id)
+            slot_modes = {slot["delivery_mode"] for slot in slots}
+            delivery_mode = "ONLINE" if slot_modes == {"ONLINE"} else "OFFLINE"
+            online_url = next((slot["online_url"] for slot in slots if slot["delivery_mode"] == "ONLINE" and slot.get("online_url")), None)
             offering.lecturer_id = lecturer.id
             offering.class_code = class_code
             offering.capacity = capacity
@@ -604,27 +618,85 @@ def face_profiles():
     return render_template("admin/face_profiles.html", page_title="Monitoring Face Profile", students=students)
 
 
+def _admin_attendance_percent_map():
+    """Percent per student and class, using completed sessions only."""
+    closed_sessions = AttendanceSession.query.filter_by(status="CLOSED").all()
+    session_by_id = {session.id: session for session in closed_sessions}
+    totals = {}
+    for session in closed_sessions:
+        totals[session.offering_id] = totals.get(session.offering_id, 0) + 1
+    session_ids = list(session_by_id)
+    records = Attendance.query.filter(Attendance.session_id.in_(session_ids)).all() if session_ids else []
+    counts = {}
+    keys = set()
+    for record in records:
+        session = session_by_id.get(record.session_id)
+        if not session:
+            continue
+        key = (record.student_id, session.offering_id)
+        keys.add(key)
+        counts.setdefault(key, {"PRESENT": 0, "LATE": 0})
+        if record.status in ("PRESENT", "LATE"):
+            counts[key][record.status] += 1
+    enrollments = CourseEnrollment.query.filter_by(status="APPROVED").all()
+    keys.update((enrollment.student_id, enrollment.offering_id) for enrollment in enrollments)
+    result = {}
+    for student_id, offering_id in keys:
+        total = totals.get(offering_id, 0)
+        state = counts.get((student_id, offering_id), {})
+        attended = state.get("PRESENT", 0) + state.get("LATE", 0)
+        result[(student_id, offering_id)] = round(attended * 100.0 / total, 1) if total else None
+    return result
+
+
 @admin_bp.route("/reports")
 @login_required
 @role_required("admin")
 def reports():
     rows = Attendance.query.join(AttendanceSession).join(ClassOffering).join(Course).join(User, Attendance.student_id == User.id).order_by(Attendance.created_at.desc()).limit(500).all()
-    return render_template("admin/reports.html", page_title="Rekap Presensi", attendances=rows)
+    return render_template("admin/reports.html", page_title="Rekap Presensi", attendances=rows,
+                           percent_map=_admin_attendance_percent_map())
 
 
 @admin_bp.route("/reports/export.csv")
 @login_required
 @role_required("admin")
 def export_reports_csv():
+    """Export detailed records; missing records in closed sessions are ABSENT rows."""
+    percent_map = _admin_attendance_percent_map()
     output = StringIO()
     writer = csv.writer(output)
-    writer.writerow(["NPM", "Nama", "Mata Kuliah", "Kelas", "Pertemuan", "Status", "Waktu Presensi"])
-    rows = Attendance.query.join(AttendanceSession).join(ClassOffering).join(Course).join(User, Attendance.student_id == User.id).order_by(Attendance.created_at.desc()).all()
-    for att in rows:
-        writer.writerow([att.student.npm or "", att.student.full_name, att.session.offering.course.name,
-                         att.session.offering.class_code, att.session.session_number, att.status,
-                         att.checked_in_at.strftime("%Y-%m-%d %H:%M:%S") if att.checked_in_at else ""])
-    response = make_response(output.getvalue())
+    writer.writerow(["NPM", "Nama", "Mata Kuliah", "Kode Mata Kuliah", "Kelas", "Semester", "Pertemuan", "Tanggal", "Status", "Waktu Presensi", "Metode Verifikasi", "Persentase Kehadiran"])
+
+    sessions = AttendanceSession.query.join(ClassOffering).join(Course).order_by(AttendanceSession.opened_at.desc()).all()
+    session_ids = [session.id for session in sessions]
+    records = Attendance.query.filter(Attendance.session_id.in_(session_ids)).all() if session_ids else []
+    record_map = {(record.session_id, record.student_id): record for record in records}
+
+    def write_row(session, student, record, status):
+        percent = percent_map.get((student.id, session.offering_id))
+        writer.writerow([
+            student.npm or "", student.full_name, session.offering.course.name,
+            session.offering.course.code, session.offering.class_code, session.offering.semester.name,
+            session.session_number, session.opened_at.strftime("%Y-%m-%d %H:%M:%S"),
+            {"PRESENT":"Hadir", "LATE":"Terlambat", "ABSENT":"Tidak Hadir"}.get(status, status),
+            record.checked_in_at.strftime("%Y-%m-%d %H:%M:%S") if record and record.checked_in_at else "",
+            record.verification_method if record else "SESSION_FINALIZATION",
+            f"{percent:.1f}%" if percent is not None else "-",
+        ])
+
+    for session in sessions:
+        if session.status == "CLOSED":
+            roster = CourseEnrollment.query.filter_by(offering_id=session.offering_id, status="APPROVED").all()
+            for enrollment in sorted(roster, key=lambda item: item.student.full_name.casefold()):
+                record = record_map.get((session.id, enrollment.student_id))
+                write_row(session, enrollment.student, record, record.status if record else "ABSENT")
+        else:
+            session_records = [record for record in records if record.session_id == session.id]
+            for record in sorted(session_records, key=lambda item: item.student.full_name.casefold()):
+                write_row(session, record.student, record, record.status)
+
+    response = make_response("\ufeff" + output.getvalue())
     response.headers["Content-Type"] = "text/csv; charset=utf-8-sig"
     response.headers["Content-Disposition"] = "attachment; filename=rekap-presensi.csv"
     return response

@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "Smart Attendance UTI",
+  "short_name": "Smart Attendance",
+  "description": "Sistem Informasi Presensi Mahasiswa Universitas Teknokrat Indonesia",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#173866",
+  "icons": [
+    { "src": "/static/images/logo-teknokrat.png", "sizes": "any", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

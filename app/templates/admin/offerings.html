@@ -48,10 +48,9 @@
 
         <div class="form-section-title"><i class="bi bi-calendar2-check"></i>Informasi penawaran kelas</div>
         <div class="field-grid mb-3"><div><label class="form-label">Semester akademik</label><select class="form-select" name="semester_id" required><option value="">Pilih semester</option>{% for s in semesters %}<option value="{{ s.id }}" {% if s.is_active %}selected{% endif %}>{{ s.name }}{% if s.is_active %} · Aktif{% endif %}</option>{% endfor %}</select></div><div><label class="form-label">Kode kelas</label><input class="form-control" name="class_code" placeholder="IF26A - GEL 1" required></div><div><label class="form-label">Dosen pengampu</label><select class="form-select" name="lecturer_id" required><option value="">Pilih dosen</option>{% for l in lecturers %}<option value="{{ l.id }}">{{ l.full_name }}{% if l.employee_id %} · {{ l.employee_id }}{% endif %}</option>{% endfor %}</select></div><div><label class="form-label">Kapasitas peserta</label><input class="form-control" type="number" name="capacity" min="1" max="500" value="40" required></div></div>
-        <div class="field-grid mb-3"><div><label class="form-label" for="deliveryMode">Moda perkuliahan</label><select class="form-select" name="delivery_mode" id="deliveryMode"><option value="OFFLINE">Tatap muka</option><option value="ONLINE">Online</option></select></div><div><label class="form-label" for="onlineUrl">Tautan online (opsional)</label><input class="form-control" name="online_url" id="onlineUrl" type="url" placeholder="https://meet.google.com/..." disabled></div></div>
-        <div class="mode-note mb-3" id="modeNote">Tatap muka membutuhkan ruang. Setiap jadwal dapat menggunakan ruang yang berbeda.</div>
+        <div class="callout mb-3"><i class="bi bi-info-circle"></i><div>Pilih moda dan ruang/tautan secara terpisah pada setiap slot mingguan. Satu kelas dapat memiliki kombinasi tatap muka dan online.</div></div>
         <div class="form-section-title"><i class="bi bi-calendar-week"></i>Jadwal mingguan</div>
-        <div class="slot-list" id="slotList"><div class="slot-row"><div><label>Hari</label><select class="form-select" name="weekday[]" required>{% for value,label in weekdays %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div><div><label>Jam mulai</label><input class="form-control" type="time" name="start_time[]" required></div><div><label>Jam selesai</label><input class="form-control" type="time" name="end_time[]" required></div><div class="room-field"><label>Ruang</label><input class="form-control" name="room[]" placeholder="B3.1"></div><button class="slot-remove" type="button" title="Hapus jadwal" disabled><i class="bi bi-trash"></i></button></div></div>
+        <div class="slot-list" id="slotList"><div class="slot-row admin-mixed-slot-row"><div><label>Hari</label><select class="form-select" name="weekday[]" required>{% for value,label in weekdays %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div><div><label>Jam mulai</label><input class="form-control" type="time" name="start_time[]" required></div><div><label>Jam selesai</label><input class="form-control" type="time" name="end_time[]" required></div><div><label>Moda</label><select class="form-select slot-mode" name="delivery_mode[]"><option value="OFFLINE">Tatap muka</option><option value="ONLINE">Online</option></select></div><div class="room-field"><label>Ruang</label><input class="form-control slot-room" name="room[]" placeholder="B3.1" required></div><div><label>Tautan online</label><input class="form-control slot-online-url" type="url" name="online_url[]" placeholder="https://meet.google.com/..."></div><button class="slot-remove" type="button" title="Hapus jadwal" disabled><i class="bi bi-trash"></i></button></div></div>
         <button class="slot-add mt-2 mb-4" id="addSlot" type="button"><i class="bi bi-plus-circle me-1"></i>Tambah pertemuan mingguan</button>
         <button class="btn btn-primary w-100"><i class="bi bi-check2-circle me-1"></i>Simpan penawaran kelas</button>
       </form>
@@ -68,59 +67,17 @@
 {% block scripts %}
 <script>
 (() => {
-  const entry = document.getElementById('courseEntryMode');
-  const catalog = document.getElementById('catalogCourseSection');
-  const fresh = document.getElementById('newCourseSection');
-  const course = document.getElementById('courseSelect');
-  const program = document.getElementById('programFilter');
-  const semester = document.getElementById('catalogSemesterFilter');
-  const search = document.getElementById('courseSearch');
-  const mode = document.getElementById('deliveryMode');
-  const online = document.getElementById('onlineUrl');
-  const note = document.getElementById('modeNote');
-  const list = document.getElementById('slotList');
-  const add = document.getElementById('addSlot');
-  function swapEntry() {
-    const isNew = entry.value === 'new';
-    catalog.classList.toggle('d-none', isNew);
-    fresh.classList.toggle('d-none', !isNew);
-    course.required = !isNew;
-    fresh.querySelectorAll('.new-course-field').forEach((field) => {
-      field.disabled = !isNew;
-      field.required = isNew;
-    });
-  }
-  function filterCourses() {
-    const p = program.value, sem = semester.value, q = search.value.toLowerCase();
-    [...course.options].forEach((option, index) => {
-      if (index === 0) return;
-      const visible = (!p || option.dataset.program === p) && (!sem || option.dataset.semester === sem) && option.text.toLowerCase().includes(q);
-      option.hidden = !visible;
-    });
-    if (course.selectedOptions[0]?.hidden) course.value = '';
-  }
-  function updateMode() {
-    const isOnline = mode.value === 'ONLINE';
-    online.disabled = !isOnline;
-    document.querySelectorAll('#slotList .room-field input').forEach((field) => {
-      field.disabled = isOnline; field.required = !isOnline;
-      if (isOnline) field.value = 'Online'; else if (field.value === 'Online') field.value = '';
-    });
-    note.classList.toggle('online', isOnline);
-    note.textContent = isOnline ? 'Kuliah online tidak memerlukan ruang fisik. Masukkan URL meeting bila tersedia.' : 'Kuliah tatap muka membutuhkan ruang fisik untuk setiap slot.';
-  }
-  entry.addEventListener('change', swapEntry);
-  program.addEventListener('change', filterCourses); semester.addEventListener('change', filterCourses); search.addEventListener('input', filterCourses); mode.addEventListener('change', updateMode);
-  add.addEventListener('click', () => {
-    if (list.children.length >= 4) { alert('Maksimal empat slot jadwal per minggu.'); return; }
-    const row = list.firstElementChild.cloneNode(true);
-    row.querySelectorAll('input').forEach((field) => field.value = '');
-    row.querySelectorAll('select').forEach((field) => field.selectedIndex = 0);
-    row.querySelector('.slot-remove').disabled = false;
-    list.appendChild(row); updateMode();
-  });
-  list.addEventListener('click', (event) => { const button = event.target.closest('.slot-remove'); if (button && list.children.length > 1) button.closest('.slot-row').remove(); });
-  swapEntry(); updateMode();
+  const entry=document.getElementById('courseEntryMode'),catalog=document.getElementById('catalogCourseSection'),fresh=document.getElementById('newCourseSection'),course=document.getElementById('courseSelect'),program=document.getElementById('programFilter'),semester=document.getElementById('catalogSemesterFilter'),search=document.getElementById('courseSearch'),list=document.getElementById('slotList'),add=document.getElementById('addSlot');
+  function swapEntry(){const isNew=entry.value==='new';catalog.classList.toggle('d-none',isNew);fresh.classList.toggle('d-none',!isNew);course.required=!isNew;fresh.querySelectorAll('.new-course-field').forEach(f=>{f.disabled=!isNew;f.required=isNew;});}
+  function filterCourses(){const p=program.value,sem=semester.value,q=search.value.toLowerCase();[...course.options].forEach((o,i)=>{if(i===0)return;o.hidden=!!((p&&o.dataset.program!==p)||(sem&&o.dataset.semester!==sem)||!o.text.toLowerCase().includes(q));});if(course.selectedOptions[0]?.hidden)course.value='';}
+  function syncSlot(row){const online=row.querySelector('.slot-mode').value==='ONLINE',room=row.querySelector('.slot-room'),url=row.querySelector('.slot-online-url');room.readOnly=online;room.required=!online;if(online)room.value='Online';else if(room.value==='Online')room.value='';url.readOnly=!online;row.classList.toggle('slot-is-online',online);}
+  list.querySelectorAll('.admin-mixed-slot-row').forEach(syncSlot);list.addEventListener('change',e=>{if(e.target.matches('.slot-mode'))syncSlot(e.target.closest('.admin-mixed-slot-row'));});
+  add.addEventListener('click',()=>{if(list.children.length>=4){alert('Maksimal empat slot jadwal per minggu.');return;}const row=list.firstElementChild.cloneNode(true);row.querySelectorAll('input').forEach(i=>i.value='');row.querySelectorAll('select').forEach(s=>s.selectedIndex=0);row.querySelector('.slot-remove').disabled=false;list.appendChild(row);syncSlot(row);});
+  list.addEventListener('click',e=>{const b=e.target.closest('.slot-remove');if(b&&list.children.length>1)b.closest('.admin-mixed-slot-row').remove();if(list.children.length===1)list.querySelector('.slot-remove').disabled=true;});
+  entry.addEventListener('change',swapEntry);program.addEventListener('change',filterCourses);semester.addEventListener('change',filterCourses);search.addEventListener('input',filterCourses);swapEntry();
 })();
 </script>
+<style>
+.admin-mixed-slot-row{display:grid;grid-template-columns:repeat(3,minmax(90px,1fr)) minmax(110px,1fr) minmax(100px,1fr) minmax(145px,1.3fr) 40px;gap:10px;align-items:end;padding:12px;margin-bottom:10px;border:1px solid #dbe3ee;border-radius:14px;background:#f7f9fc}.admin-mixed-slot-row label{display:block;font-size:.75rem;font-weight:600;margin-bottom:6px;color:#63738b}.admin-mixed-slot-row input:read-only{background:#edf1f6}.admin-mixed-slot-row.slot-is-online{background:#f0f6ff}@media(max-width:1100px){.admin-mixed-slot-row{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:575px){.admin-mixed-slot-row{grid-template-columns:1fr 1fr}.admin-mixed-slot-row>div:nth-child(1),.admin-mixed-slot-row>div:nth-child(4),.admin-mixed-slot-row>div:nth-child(6),.admin-mixed-slot-row .slot-remove{grid-column:1/-1}}
+</style>
 {% endblock %}
